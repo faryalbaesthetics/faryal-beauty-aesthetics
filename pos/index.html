@@ -184,7 +184,7 @@ v.innerHTML='<section class="panel"><div class="product-head"><div><h3>Products 
 }
 function showStockDetails(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;p.details=Array.isArray(p.details)?p.details.filter(d=>d&&d.unit):[];
-const rows=p.details.map((d,j)=>'<tr><td>'+esc(d.name)+'</td><td><b>'+Number(d.qty||0).toLocaleString('en-PK')+' '+esc(d.unit)+'</b><div class="muted">'+(Number(d.contentAmount)>0?esc(d.contentAmount)+' '+esc(d.contentUnit||'ml')+' each':'Contents not set')+'</div></td><td>'+(Number(d.qty)<=0?'<span class="tag">Out of stock</span>':Number(d.qty)<=2?'<span class="tag">Running low</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="updateKitProductStock('+p.id+','+j+')">Update stock</button><button class="secondary" onclick="editKitProductStock('+p.id+','+j+')">Edit</button></div></td></tr>').join('');
+const rows=p.details.map((d,j)=>'<tr><td>'+esc(d.name)+'</td><td><b>'+Number(d.qty||0).toLocaleString('en-PK')+' '+esc(d.unit)+'</b><div class="muted">'+(Number(d.contentAmount)>0?esc(d.contentAmount)+' '+esc(d.contentUnit||'ml')+' each':'Contents not set')+'</div></td><td>'+(Number(d.qty)<=0?'<span class="tag">Out of stock</span>':Number(d.qty)<=2?'<span class="tag">Running low</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="updateKitProductStock('+p.id+','+j+')">Update stock</button><button class="secondary" onclick="editKitProductStock('+p.id+','+j+')">Edit</button><button class="secondary" onclick="removeKitProduct('+p.id+','+j+')">Remove</button></div></td></tr>').join('');
 document.getElementById('view').innerHTML='<section class="panel"><div class="product-head"><div><span class="muted">SALON STOCK & SUPPLIES</span><h3>'+esc(p.name)+' · Kit contents</h3><p class="muted">Track each item by its own count and unit. Update quantities manually after use.</p></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back to stock</button></div><div class="actions" style="margin:14px 0"><button onclick="addKitProduct('+p.id+')">＋ Add kit product</button></div><h3>Kit products</h3><div class="tablewrap"><table><thead><tr><th>Product</th><th>Available quantity</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="empty">No kit products added yet.</td></tr>')+'</tbody></table></div></section>';
 }
 async function addKitProduct(i){
@@ -203,6 +203,13 @@ let qty=await uiPrompt('Available quantity (whole number)','0','Add kit product'
 qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
 p.details=Array.isArray(p.details)?p.details:[];p.details.push({name:name.trim(),unit,qty,contentAmount,contentUnit});save();showStockDetails(i);
 }
+
+async function removeKitProduct(i,j){
+const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!p||!d)return;
+if(!await uiConfirm('Remove '+d.name+' from this kit? This will delete its quantity and package contents record.','Remove kit product','Remove'))return;
+p.details.splice(j,1);save();showStockDetails(i);
+}
+
 async function updateKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
 let raw=await uiPrompt('Actual quantity currently in stock ('+d.unit+')',String(d.qty||0),'Update '+d.name,'number');if(raw===null)return;
