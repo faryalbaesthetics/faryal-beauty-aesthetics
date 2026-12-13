@@ -157,18 +157,44 @@ v.innerHTML='<section class="panel"><div class="product-head"><div><h3>Products 
 }
 function showStockDetails(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;p.details=Array.isArray(p.details)?p.details:[];
-const rows=p.details.map((d,j)=>'<tr><td>'+esc(d.name)+'</td><td>'+Number(d.original||0).toLocaleString('en-PK')+' ml</td><td><b>'+Number(d.remaining||0).toLocaleString('en-PK')+' ml</b></td><td>'+(Number(d.remaining)<=0?'<span class="tag">Finished</span>':Number(d.remaining)<=Number(d.original)*.2?'<span class="tag">Running low</span>':'In stock')+'</td><td><button class="secondary" onclick="updateKitProduct('+p.id+','+j+')">Update remaining</button></td></tr>').join('');
-document.getElementById('view').innerHTML='<section class="panel"><div class="product-head"><div><span class="muted">SALON STOCK & SUPPLIES</span><h3>'+esc(p.name)+' · Kit contents</h3><p class="muted">Update each product’s remaining quantity manually after use. Original bottle size stays unchanged.</p></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back to stock</button></div><div class="actions" style="margin:14px 0"><button onclick="addKitProduct('+p.id+')">＋ Add kit product</button></div><div class="tablewrap"><table><thead><tr><th>Product</th><th>Original size</th><th>Remaining</th><th>Status</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">No kit products added yet.</td></tr>')+'</tbody></table></div></section>';
+const countItems=p.details.filter(d=>d.unit&&d.kind!=='legacy-ml');
+const legacyItems=p.details.filter(d=>!d.unit||d.kind==='legacy-ml');
+const rows=countItems.map((d,j)=>{const index=p.details.indexOf(d);return '<tr><td>'+esc(d.name)+'</td><td><b>'+Number(d.qty||0).toLocaleString('en-PK')+' '+esc(d.unit)+'</b></td><td>'+(Number(d.qty)<=0?'<span class="tag">Out of stock</span>':Number(d.qty)<=2?'<span class="tag">Running low</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="updateKitProductStock('+p.id+','+index+')">Update stock</button><button class="secondary" onclick="addKitProductStock('+p.id+','+index+')">Add stock</button><button class="secondary" onclick="editKitProductStock('+p.id+','+index+')">Edit</button></div></td></tr>'}).join('');
+const legacy=legacyItems.map(d=>{const index=p.details.indexOf(d);return '<tr><td>'+esc(d.name)+'</td><td>'+Number(d.original||0).toLocaleString('en-PK')+' ml</td><td><b>'+Number(d.remaining||0).toLocaleString('en-PK')+' ml</b></td><td>'+(Number(d.remaining)<=0?'<span class="tag">Finished</span>':Number(d.remaining)<=Number(d.original)*.2?'<span class="tag">Running low</span>':'In stock')+'</td><td><button class="secondary" onclick="updateKitProduct('+p.id+','+index+')">Update remaining</button></td></tr>'}).join('');
+document.getElementById('view').innerHTML='<section class="panel"><div class="product-head"><div><span class="muted">SALON STOCK & SUPPLIES</span><h3>'+esc(p.name)+' · Kit contents</h3><p class="muted">Track each item by its own count and unit. Update quantities manually after use.</p></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back to stock</button></div><div class="actions" style="margin:14px 0"><button onclick="addKitProduct('+p.id+')">＋ Add kit product</button></div><h3>Kit products</h3><div class="tablewrap"><table><thead><tr><th>Product</th><th>Available quantity</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="empty">No countable kit products added yet.</td></tr>')+'</tbody></table></div>'+(legacyItems.length?'<h3 style="margin-top:22px">Previous ml records</h3><p class="notice">These records were saved using the previous ml tracking method. They have been preserved and are not converted into pieces. You can still update their remaining ml.</p><div class="tablewrap"><table><thead><tr><th>Product</th><th>Original size</th><th>Remaining</th><th>Status</th><th></th></tr></thead><tbody>'+legacy+'</tbody></table></div>':'')+'</section>';
 }
 async function addKitProduct(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
 let name=await uiPrompt('Product name','','Add kit product');if(!name||!name.trim())return;
-let original=Number(await uiPrompt('Original bottle size (ml)','500','Add kit product','number'));if(!Number.isFinite(original)||original<=0){await uiAlert('Enter a valid original size greater than zero.','Check bottle size');return}
-let remaining=Number(await uiPrompt('Current remaining quantity (ml)',String(original),'Add kit product','number'));if(!Number.isFinite(remaining)||remaining<0||remaining>original){await uiAlert('Remaining quantity must be between 0 and the original bottle size.','Check remaining quantity');return}
-p.details=Array.isArray(p.details)?p.details:[];p.details.push({name:name.trim(),original,remaining});save();showStockDetails(i);
+const units=['Bottle','Jar','Tube','Piece','Pack'];
+let unit=await uiPrompt('Unit (Bottle, Jar, Tube, Piece, Pack)','Bottle','Add kit product');if(unit===null)return;
+unit=units.find(x=>x.toLowerCase()===String(unit).trim().toLowerCase());
+if(!unit){await uiAlert('Choose Bottle, Jar, Tube, Piece, or Pack.','Check unit');return}
+let qty=await uiPrompt('Available quantity (whole number)','0','Add kit product','number');if(qty===null)return;
+qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
+p.details=Array.isArray(p.details)?p.details:[];p.details.push({name:name.trim(),unit,qty});save();showStockDetails(i);
+}
+async function updateKitProductStock(i,j){
+const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
+let raw=await uiPrompt('Actual quantity currently in stock ('+d.unit+')',String(d.qty||0),'Update '+d.name,'number');if(raw===null)return;
+let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
+d.qty=qty;save();showStockDetails(i);
+}
+async function addKitProductStock(i,j){
+const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
+let raw=await uiPrompt('Quantity to add ('+d.unit+')','1','Add stock to '+d.name,'number');if(raw===null)return;
+let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<=0){await uiAlert('Enter a whole number greater than zero.','Check quantity');return}
+d.qty=Number(d.qty||0)+qty;save();showStockDetails(i);
+}
+async function editKitProductStock(i,j){
+const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
+let name=await uiPrompt('Product name',d.name,'Edit kit product');if(name===null)return;if(!name.trim()){await uiAlert('Enter a product name.','Check product name');return}
+const units=['Bottle','Jar','Tube','Piece','Pack'];let unit=await uiPrompt('Unit (Bottle, Jar, Tube, Piece, Pack)',d.unit,'Edit kit product');if(unit===null)return;
+unit=units.find(x=>x.toLowerCase()===String(unit).trim().toLowerCase());if(!unit){await uiAlert('Choose Bottle, Jar, Tube, Piece, or Pack.','Check unit');return}
+d.name=name.trim();d.unit=unit;save();showStockDetails(i);
 }
 async function updateKitProduct(i,j){
-const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d)return;
+const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||d.unit)return;
 let remaining=await uiPrompt('Remaining quantity (ml)',String(d.remaining),'Update '+d.name,'number');if(remaining===null)return;
 let value=Number(remaining);if(!Number.isFinite(value)||value<0||value>Number(d.original)){await uiAlert('Remaining quantity must be between 0 and '+d.original+' ml.','Check remaining quantity');return}
 d.remaining=value;save();showStockDetails(i);
