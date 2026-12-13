@@ -184,7 +184,7 @@ v.innerHTML='<section class="panel"><div class="product-head"><div><h3>Products 
 }
 function showStockDetails(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;p.details=Array.isArray(p.details)?p.details.filter(d=>d&&d.unit):[];
-const rows=p.details.map((d,j)=>'<tr><td>'+esc(d.name)+'</td><td><b>'+Number(d.qty||0).toLocaleString('en-PK')+' '+esc(d.unit)+'</b></td><td>'+(Number(d.qty)<=0?'<span class="tag">Out of stock</span>':Number(d.qty)<=2?'<span class="tag">Running low</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="updateKitProductStock('+p.id+','+j+')">Update stock</button><button class="secondary" onclick="addKitProductStock('+p.id+','+j+')">Add stock</button><button class="secondary" onclick="editKitProductStock('+p.id+','+j+')">Edit</button></div></td></tr>').join('');
+const rows=p.details.map((d,j)=>'<tr><td>'+esc(d.name)+'</td><td><b>'+Number(d.qty||0).toLocaleString('en-PK')+' '+esc(d.unit)+'</b><div class="muted">'+(Number(d.contentAmount)>0?esc(d.contentAmount)+' '+esc(d.contentUnit||'ml')+' each':'Contents not set')+'</div></td><td>'+(Number(d.qty)<=0?'<span class="tag">Out of stock</span>':Number(d.qty)<=2?'<span class="tag">Running low</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="updateKitProductStock('+p.id+','+j+')">Update stock</button><button class="secondary" onclick="editKitProductStock('+p.id+','+j+')">Edit</button></div></td></tr>').join('');
 document.getElementById('view').innerHTML='<section class="panel"><div class="product-head"><div><span class="muted">SALON STOCK & SUPPLIES</span><h3>'+esc(p.name)+' · Kit contents</h3><p class="muted">Track each item by its own count and unit. Update quantities manually after use.</p></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back to stock</button></div><div class="actions" style="margin:14px 0"><button onclick="addKitProduct('+p.id+')">＋ Add kit product</button></div><h3>Kit products</h3><div class="tablewrap"><table><thead><tr><th>Product</th><th>Available quantity</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="empty">No kit products added yet.</td></tr>')+'</tbody></table></div></section>';
 }
 async function addKitProduct(i){
@@ -194,9 +194,14 @@ const units=['Bottle','Jar','Tube','Piece','Pack'];
 let unit=await uiPrompt('Unit (Bottle, Jar, Tube, Piece, Pack)','Bottle','Add kit product');if(unit===null)return;
 unit=units.find(x=>x.toLowerCase()===String(unit).trim().toLowerCase());
 if(!unit){await uiAlert('Choose Bottle, Jar, Tube, Piece, or Pack.','Check unit');return}
+let content=await uiPrompt('Contents in each '+unit+' (ml or gram)','250','Add kit product','number');if(content===null)return;
+let contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a contents amount greater than zero.','Check contents');return}
+let contentUnit=await uiPrompt('Contents measure (ml or gram)','ml','Add kit product');if(contentUnit===null)return;
+contentUnit=String(contentUnit).trim().toLowerCase();if(contentUnit==='g')contentUnit='gram';
+if(!['ml','gram'].includes(contentUnit)){await uiAlert('Choose ml or gram.','Check contents measure');return}
 let qty=await uiPrompt('Available quantity (whole number)','0','Add kit product','number');if(qty===null)return;
 qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
-p.details=Array.isArray(p.details)?p.details:[];p.details.push({name:name.trim(),unit,qty});save();showStockDetails(i);
+p.details=Array.isArray(p.details)?p.details:[];p.details.push({name:name.trim(),unit,qty,contentAmount,contentUnit});save();showStockDetails(i);
 }
 async function updateKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
@@ -204,18 +209,18 @@ let raw=await uiPrompt('Actual quantity currently in stock ('+d.unit+')',String(
 let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
 d.qty=qty;save();showStockDetails(i);
 }
-async function addKitProductStock(i,j){
-const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
-let raw=await uiPrompt('Quantity to add ('+d.unit+')','1','Add stock to '+d.name,'number');if(raw===null)return;
-let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<=0){await uiAlert('Enter a whole number greater than zero.','Check quantity');return}
-d.qty=Number(d.qty||0)+qty;save();showStockDetails(i);
-}
+
 async function editKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
 let name=await uiPrompt('Product name',d.name,'Edit kit product');if(name===null)return;if(!name.trim()){await uiAlert('Enter a product name.','Check product name');return}
 const units=['Bottle','Jar','Tube','Piece','Pack'];let unit=await uiPrompt('Unit (Bottle, Jar, Tube, Piece, Pack)',d.unit,'Edit kit product');if(unit===null)return;
 unit=units.find(x=>x.toLowerCase()===String(unit).trim().toLowerCase());if(!unit){await uiAlert('Choose Bottle, Jar, Tube, Piece, or Pack.','Check unit');return}
-d.name=name.trim();d.unit=unit;save();showStockDetails(i);
+let content=await uiPrompt('Contents in each '+unit+' (ml or gram)',String(d.contentAmount??250),'Edit kit product','number');if(content===null)return;
+let contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a contents amount greater than zero.','Check contents');return}
+let contentUnit=await uiPrompt('Contents measure (ml or gram)',d.contentUnit||'ml','Edit kit product');if(contentUnit===null)return;
+contentUnit=String(contentUnit).trim().toLowerCase();if(contentUnit==='g')contentUnit='gram';
+if(!['ml','gram'].includes(contentUnit)){await uiAlert('Choose ml or gram.','Check contents measure');return}
+d.name=name.trim();d.unit=unit;d.contentAmount=contentAmount;d.contentUnit=contentUnit;save();showStockDetails(i);
 }
 async function editProduct(i){let p=db.products.find(x=>x.id===i);if(!p)return;let q=await uiPrompt('Available quantity',p.qty,'Edit sale product','number');if(q===null)return;let buy=await uiPrompt('Purchase price (PKR)',p.buy??0,'Edit sale product','number');if(buy===null)return;let sell=await uiPrompt('Selling price (PKR)',p.sell??0,'Edit sale product','number');if(sell===null)return;let qty=Number(q),purchase=Number(buy),price=Number(sell);if(![qty,purchase,price].every(Number.isFinite)||qty<0||purchase<0||price<0){await uiAlert('Please enter valid non-negative numbers.','Check details');return}p.qty=qty;p.buy=purchase;p.sell=price;save();render()}
 async function addProduct(){let n=await uiPrompt('Product name','','Add sale product');if(!n||!n.trim())return;let q=await uiPrompt('Available quantity','0','Add sale product','number');if(q===null)return;let b=await uiPrompt('Purchase price (PKR)','0','Add sale product','number');if(b===null)return;let s=await uiPrompt('Selling price (PKR)','0','Add sale product','number');if(s===null)return;let qty=Number(q),buy=Number(b),sell=Number(s);if(![qty,buy,sell].every(Number.isFinite)||qty<0||buy<0||sell<0){await uiAlert('Please enter valid non-negative numbers.','Check details');return}db.products.push({id:id(),name:n.trim(),qty,buy,sell});save();render()}
