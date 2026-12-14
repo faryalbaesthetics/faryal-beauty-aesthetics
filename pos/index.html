@@ -161,6 +161,11 @@ body.has-sale-live-selection{padding-bottom:94px}
 .kit-stock-toolbar select{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 .kit-stock-toolbar>button{min-height:44px;white-space:nowrap}
 .kit-product-list{display:grid;gap:12px}
+.kit-price-batches{display:flex;flex-direction:column;gap:5px;margin-top:5px}
+.kit-price-batch{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px;line-height:1.35}
+.kit-price-batch b{font-weight:750}
+.kit-price-batch span{color:var(--muted);font-size:12px;font-weight:600}
+
 .kit-product-card{position:relative;padding:17px 18px;background:var(--white);border:1px solid var(--line);border-radius:13px;box-shadow:0 3px 12px rgba(67,48,27,.035)}
 .kit-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 .kit-product-identity{min-width:0}
@@ -354,6 +359,18 @@ const cards=p.details.map((d,j)=>{
  const qty=Number(d.qty)||0,price=Number(d.packagePrice)||0;
  const unit=String(d.unit||'units').toLowerCase();
  const plural=qty===1?unit:(unit.endsWith('s')?unit:unit+'s');
+ // Show the active package and unopened stock lots as separate price batches.
+ const priceBatches=[];
+ if(price>0)priceBatches.push({qty:1,price});
+ (Array.isArray(d.stockLots)?d.stockLots:[]).forEach(lot=>{
+  const lotQty=Math.max(0,Number(lot.qty)||0),lotPrice=Number(lot.unitPrice)||0;
+  if(lotQty<=0||lotPrice<=0)return;
+  const existing=priceBatches.find(batch=>batch.price===lotPrice);
+  if(existing)existing.qty+=lotQty;else priceBatches.push({qty:lotQty,price:lotPrice});
+ });
+ const batchPriceHtml=priceBatches.length
+  ?priceBatches.map(batch=>'<span class="kit-price-batch"><b>'+batch.qty+' '+esc(plural)+'</b><span>'+money(batch.price)+' each</span></span>').join('')
+  :'—';
  return `<article class="kit-product-card" data-name="${esc(String(d.name||'').toLowerCase())}">
   <div class="kit-card-head">
    <div class="kit-product-identity">
@@ -373,7 +390,7 @@ const cards=p.details.map((d,j)=>{
   </div>
   <div class="kit-card-metrics">
    <div class="kit-metric"><span>Available</span><strong>${qty} ${esc(plural)}</strong></div>
-   <div class="kit-metric"><span>Price per unit</span><strong>${price>0?money(price):'—'}</strong></div>
+   <div class="kit-metric kit-price-metric"><span>Price per unit</span><strong class="kit-price-batches">${batchPriceHtml}</strong></div>
   </div>
  </article>`;
 }).join('');
