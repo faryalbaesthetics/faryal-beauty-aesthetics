@@ -402,6 +402,7 @@ const cards=p.details.map((d,j)=>{
     <div class="kit-action-popover">
      <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;updateKitProductStock(${p.id},${j})"><span>↻</span>Update stock</button>
      <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;editKitProductStock(${p.id},${j})"><span>✎</span>Edit details &amp; price</button>
+     <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;setEstimatedSessions(${p.id},${j})"><span>◷</span>Set estimated sessions</button>
      <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;replaceKitPackage(${p.id},${j})"><span>⟳</span>Open new ${esc(d.name)}</button>
      <div class="kit-menu-divider"></div>
      <button type="button" class="kit-menu-item danger" onclick="this.closest('details').open=false;removeKitProduct(${p.id},${j})"><span>×</span>Remove product</button>
@@ -411,6 +412,7 @@ const cards=p.details.map((d,j)=>{
   <div class="kit-card-metrics">
    <div class="kit-metric"><span>Available</span><strong>${qty} ${esc(plural)}</strong></div>
    <div class="kit-metric kit-price-metric"><span>Price per unit</span><strong class="kit-price-batches">${batchPriceHtml}</strong></div>
+   <div class="kit-metric"><span>Estimated sessions / package</span><strong>${Number(d.estimatedSessions)>0?Number(d.estimatedSessions):"Not set"}</strong></div>
   </div>
  </article>`;
 }).join('');
@@ -476,6 +478,15 @@ d.stockLots.push({qty,unitPrice:price,receivedAt:today()});
 save();showStockDetails(i);
 }
 
+async function setEstimatedSessions(i,j){
+const p=db.stockItems.find(x=>String(x.id)===String(i)),d=p?.details?.[j];if(!d)return;
+const current=Number(d.estimatedSessions)>0?Number(d.estimatedSessions):40;
+const raw=await uiPrompt('Approximately how many services can one '+d.name+' package provide?',String(current),'Estimated sessions per package','number');
+if(raw===null)return;
+const sessions=Number(raw);
+if(!Number.isSafeInteger(sessions)||sessions<=0){await uiAlert('Enter a whole number greater than zero.','Check estimated sessions');return}
+d.estimatedSessions=sessions;save();showStockDetails(i);
+}
 async function editKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
 let name=await uiPrompt('Product name',d.name,'Edit kit product');if(name===null)return;if(!name.trim()){await uiAlert('Enter a product name.','Check product name');return}
