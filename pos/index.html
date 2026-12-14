@@ -284,7 +284,8 @@ let kit=db.stockItems.find(k=>String(k.id)===String(stockId)),d=kit?.details?.[i
 let count=Number(d.packageServicesUsed||0),oldPrice=Number(d.packagePrice||0);
 if(!count){await uiAlert('This package has no recorded service usage yet.','No usage recorded');return}
 if(oldPrice<=0){await uiAlert('The current package has no recorded purchase price. Add stock with its unit price before replacing it.','Package price missing');return}
-if(!await uiConfirm('This will close the current package, finalize its cost using '+money(oldPrice)+' divided by '+count+' recorded service session(s), and start the next package using one item from available stock. No stock or package changes will happen unless you confirm.','Start next package?','Start next package','Cancel'))return;
+const actionLabel='Open new '+d.name;
+ if(!await uiConfirm('This will close the current '+d.name+' and take one new item from available stock. Its cost will be calculated using the recorded service sessions. Nothing changes unless you confirm.',actionLabel+'? ',actionLabel,'Cancel'))return;
 const closedId=d.packageId;d.packageHistory=Array.isArray(d.packageHistory)?d.packageHistory:[];
 const actual=oldPrice/count;
 d.packageHistory.push({packageId:closedId,purchasePrice:oldPrice,servicesProvided:count,costPerService:actual,closedAt:today()});
@@ -387,7 +388,7 @@ const cards=p.details.map((d,j)=>{
     <div class="kit-action-popover">
      <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;updateKitProductStock(${p.id},${j})"><span>↻</span>Update stock</button>
      <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;editKitProductStock(${p.id},${j})"><span>✎</span>Edit details &amp; price</button>
-     <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;replaceKitPackage(${p.id},${j})"><span>⟳</span>Start next package</button>
+     <button type="button" class="kit-menu-item" onclick="this.closest('details').open=false;replaceKitPackage(${p.id},${j})"><span>⟳</span>Open new ${esc(d.name)}</button>
      <div class="kit-menu-divider"></div>
      <button type="button" class="kit-menu-item danger" onclick="this.closest('details').open=false;removeKitProduct(${p.id},${j})"><span>×</span>Remove product</button>
     </div>
