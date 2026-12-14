@@ -269,7 +269,30 @@ async function completeSale(){let name=document.getElementById('custName').value
 
 
 function kitUsageForSale(items){let records=[],total=0;items.filter(x=>x.itemType==='Service').forEach(item=>{let service=db.services.find(s=>String(s.id)===String(item.id)),kit=service?.kitId?db.stockItems.find(k=>String(k.id)===String(service.kitId)):null;if(!kit)return;(kit.details||[]).forEach(d=>{let count=Number(item.qty)||1;d.packageId=d.packageId||('pkg-'+id());d.packageServicesUsed=Number(d.packageServicesUsed||0)+count;d.totalServicesUsed=Number(d.totalServicesUsed||0)+count;let unitCost=Number(d.lastUnitCost||0);let cost=unitCost*count;total+=cost;records.push({stockId:kit.id,detailName:d.name,packageId:d.packageId,count,costPerService:unitCost,cost})})});return{records,total}}
-async function replaceKitPackage(stockId,index){let kit=db.stockItems.find(k=>String(k.id)===String(stockId)),d=kit?.details?.[index];if(!d)return;let count=Number(d.packageServicesUsed||0),oldPrice=Number(d.packagePrice||0);if(!count&&!oldPrice){await uiAlert('There is no recorded package activity to close. Enter the purchase price for the package currently in use first.','Package not ready');return}if(!oldPrice){let raw=await uiPrompt('Purchase price of the package being finished (PKR)','0','Close current package','number');if(raw===null)return;oldPrice=Number(raw);if(!Number.isFinite(oldPrice)||oldPrice<=0){await uiAlert('Enter a valid package purchase price.','Check price');return}d.packagePrice=oldPrice}if(count<=0){await uiAlert('No completed services have been recorded against this package yet.','No usage recorded');return}let actual=oldPrice/count;if(!await uiConfirm('This package provided '+count+' service session(s). Its actual average cost is '+money(actual)+' per service. Close it and start a new package?','Replace package','Continue'))return;let closedId=d.packageId;d.packageHistory=Array.isArray(d.packageHistory)?d.packageHistory:[];d.packageHistory.push({packageId:closedId,purchasePrice:oldPrice,servicesProvided:count,costPerService:actual,closedAt:today()});db.sales.forEach(s=>(s.kitUsage||[]).forEach(u=>{if(String(u.stockId)===String(stockId)&&String(u.packageId)===String(closedId)){u.costPerService=actual;u.cost=actual*Number(u.count||0);s.kitCost=(s.kitUsage||[]).reduce((n,x)=>n+Number(x.cost||0),0)}}));d.lastUnitCost=actual;let next=await uiPrompt('Purchase price of the new '+d.name+' package (PKR)','0','Start new package','number');if(next===null){d.packageId='pkg-'+id();d.packageServicesUsed=0;d.packagePrice=0;save();showStockDetails(stockId);return}let price=Number(next);if(!Number.isFinite(price)||price<0){await uiAlert('Enter a valid non-negative price.','Check price');return}d.packageId='pkg-'+id();d.packagePrice=price;d.packageServicesUsed=0;d.packageStartedAt=today();save();showStockDetails(stockId)}
+async function replaceKitPackage(stockId,index){
+let kit=db.stockItems.find(k=>String(k.id)===String(stockId)),d=kit?.details?.[index];if(!d)return;
+let count=Number(d.packageServicesUsed||0),oldPrice=Number(d.packagePrice||0);
+if(!count){await uiAlert('This package has no recorded service usage yet.','No usage recorded');return}
+if(oldPrice<=0){await uiAlert('The current package has no recorded purchase price. Add stock with its unit price before replacing it.','Package price missing');return}
+if(!await uiConfirm('Close the current package? Its actual cost will be calculated from '+money(oldPrice)+' purchase price and '+count+' service session(s). The next available item will be used automatically.','Replace package','Replace'))return;
+const closedId=d.packageId;d.packageHistory=Array.isArray(d.packageHistory)?d.packageHistory:[];
+const actual=oldPrice/count;
+d.packageHistory.push({packageId:closedId,purchasePrice:oldPrice,servicesProvided:count,costPerService:actual,closedAt:today()});
+db.sales.forEach(s=>(s.kitUsage||[]).forEach(u=>{if(String(u.stockId)===String(stockId)&&String(u.packageId)===String(closedId)){u.costPerService=actual;u.cost=actual*Number(u.count||0);s.kitCost=(s.kitUsage||[]).reduce((n,x)=>n+Number(x.cost||0),0)}}));
+d.lastUnitCost=actual;
+ensureKitStockLots(d);
+d.qty=Math.max(0,Number(d.qty||0)-1);
+d.packageServicesUsed=0;
+d.packageId='pkg-'+id();
+d.packageStartedAt=today();
+if(d.stockLots.length){
+const lot=d.stockLots[0];d.packagePrice=Number(lot.unitPrice||0);lot.qty=Number(lot.qty)-1;if(lot.qty<=0)d.stockLots.shift();
+save();showStockDetails(stockId);return;
+}
+d.packagePrice=0;
+save();showStockDetails(stockId);
+await uiAlert('The previous package is closed. There are no more items in stock. Use Update stock to add the next quantity and its unit price.','Stock finished');
+}
 
 function receiptItemRows(items){let groups=[],handled=new Set();items.forEach(x=>{if(x.dealId!==undefined&&x.dealId!==null){let key=String(x.dealId);if(handled.has(key))return;handled.add(key);let bundle=items.filter(y=>String(y.dealId)===key),qty=Number(bundle[0].dealQty)||1,name=bundle[0].dealName||'Deal',amount=bundle.reduce((sum,y)=>sum+Number(y.price)*Number(y.qty),0);groups.push({name:name,qty:qty,amount:amount})}else groups.push({name:x.name,qty:x.qty,amount:Number(x.price)*Number(x.qty)})});return groups.map(g=>'<div class="billline"><span>'+esc(g.name)+'</span><span>'+g.qty+'</span><b>'+money(g.amount)+'</b></div>').join('')}
 function renderReceipt(s){
@@ -354,6 +377,13 @@ const cards=[...document.querySelectorAll('.kit-product-card')];let visible=0;
 cards.forEach(card=>{const show=card.dataset.name.includes(search);card.hidden=!show;if(show)visible++});
 const empty=document.getElementById('kitNoResults');if(empty)empty.hidden=visible>0||cards.length===0;
 }
+document.addEventListener('click',function(event){
+if(event.target.closest('.kit-action-menu'))return;
+document.querySelectorAll('.kit-action-menu[open]').forEach(menu=>menu.removeAttribute('open'));
+});
+document.addEventListener('keydown',function(event){
+if(event.key==='Escape')document.querySelectorAll('.kit-action-menu[open]').forEach(menu=>menu.removeAttribute('open'));
+});
 async function addKitProduct(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
 let name=await uiPrompt('Product name','','Add kit product');if(!name||!name.trim())return;
@@ -368,7 +398,7 @@ contentUnit=String(contentUnit).trim().toLowerCase();if(contentUnit==='g')conten
 if(!['ml','gram'].includes(contentUnit)){await uiAlert('Choose ml or gram.','Check contents measure');return}
 let qty=await uiPrompt('Available quantity (whole number)','0','Add kit product','number');if(qty===null)return;
 qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
-p.details=Array.isArray(p.details)?p.details:[];let rawPrice=await uiPrompt('Per unit purchase price (PKR)','0','Add kit product','number');if(rawPrice===null)return;let packagePrice=Number(rawPrice);if(!Number.isFinite(packagePrice)||packagePrice<0){await uiAlert('Enter a valid non-negative package price.','Check price');return}p.details.push({name:name.trim(),unit,qty,contentAmount,contentUnit,packagePrice,packageServicesUsed:0,totalServicesUsed:0,lastUnitCost:0,packageId:'pkg-'+id(),packageHistory:[]});save();showStockDetails(i);
+p.details=Array.isArray(p.details)?p.details:[];let rawPrice=await uiPrompt('Per unit purchase price (PKR)','0','Add kit product','number');if(rawPrice===null)return;let packagePrice=Number(rawPrice);if(!Number.isFinite(packagePrice)||packagePrice<0){await uiAlert('Enter a valid non-negative package price.','Check price');return}p.details.push({name:name.trim(),unit,qty,contentAmount,contentUnit,packagePrice,packageServicesUsed:0,totalServicesUsed:0,lastUnitCost:0,packageId:'pkg-'+id(),packageHistory:[],stockLots:qty>1?[{qty:qty-1,unitPrice:packagePrice,receivedAt:today()}]:[]});save();showStockDetails(i);
 }
 
 async function removeKitProduct(i,j){
@@ -377,11 +407,27 @@ if(!await uiConfirm('Remove '+d.name+' from this kit? This will delete its quant
 p.details.splice(j,1);save();showStockDetails(i);
 }
 
+function ensureKitStockLots(d){
+if(!Array.isArray(d.stockLots)){
+const spare=Math.max(0,Number(d.qty||0)-1);
+d.stockLots=spare>0?[{qty:spare,unitPrice:Number(d.packagePrice||0),receivedAt:d.packageStartedAt||today()}]:[];
+}
+d.stockLots=d.stockLots.filter(x=>x&&Number(x.qty)>0);
+}
 async function updateKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
-let raw=await uiPrompt('Actual quantity currently in stock ('+d.unit+')',String(d.qty||0),'Update '+d.name,'number');if(raw===null)return;
-let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
-d.qty=qty;save();showStockDetails(i);
+let raw=await uiPrompt('Quantity being added ('+d.unit+')','1','Add '+d.name+' stock','number');if(raw===null)return;
+let qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<=0){await uiAlert('Enter a whole number greater than zero.','Check quantity');return}
+let priceRaw=await uiPrompt('Purchase price per '+d.unit+' (PKR)','0','Add '+d.name+' stock','number');if(priceRaw===null)return;
+let price=Number(priceRaw);if(!Number.isFinite(price)||price<0){await uiAlert('Enter a valid non-negative unit price.','Check price');return}
+const currentQty=Math.max(0,Number(d.qty||0));
+if(currentQty===0){
+d.qty=qty;d.packagePrice=price;d.packageId='pkg-'+id();d.packageServicesUsed=0;d.packageStartedAt=today();d.stockLots=qty>1?[{qty:qty-1,unitPrice:price,receivedAt:today()}]:[];
+}else{
+ensureKitStockLots(d);d.qty=currentQty+qty;
+d.stockLots.push({qty,unitPrice:price,receivedAt:today()});
+}
+save();showStockDetails(i);
 }
 
 async function editKitProductStock(i,j){
