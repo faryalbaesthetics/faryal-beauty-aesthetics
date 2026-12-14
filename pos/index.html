@@ -177,18 +177,11 @@ body.has-sale-live-selection{padding-bottom:94px}
 .kit-menu-item.danger,.kit-menu-item.danger>span{color:var(--danger)}
 .kit-menu-item.danger:hover{background:#fff2ef}
 .kit-menu-divider{height:1px;margin:4px 5px;background:var(--line)}
-.kit-card-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px}
-.kit-metric{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:10px 12px;background:#f8f7f2;border:1px solid #eee9df;border-radius:9px}
-.kit-metric>span,.kit-tracking span{font-size:10px;line-height:1.3;color:var(--muted);font-weight:750;letter-spacing:.45px;text-transform:uppercase}
+.kit-card-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}
+.kit-metric{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:9px 11px;background:#f8f7f2;border:1px solid #eee9df;border-radius:9px}
+.kit-metric>span{font-size:10px;line-height:1.3;color:var(--muted);font-weight:700;letter-spacing:.35px;text-transform:uppercase}
 .kit-metric>strong{font-size:14px;line-height:1.35;color:var(--forest);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.kit-stock-status{display:inline-flex;align-items:center;min-height:25px;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
-.kit-stock-status.in{background:#eaf3eb;color:#315d3b}
-.kit-stock-status.low{background:#f3ead8;color:#765a27}
-.kit-stock-status.out{background:#fae9e6;color:#a8493d}
-.kit-tracking{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.kit-tracking>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-.kit-tracking strong{font-size:12px;text-align:right;color:var(--ink);overflow-wrap:anywhere}
-.kit-stock-footnote{margin:14px 2px 0;font-size:11px}
+.kit-stock-summary{display:inline-flex;margin-top:2px;color:var(--muted);font-size:12px;font-weight:600}
 .kit-empty,.kit-no-results{padding:22px;text-align:center;border:1px dashed var(--line);border-radius:11px;background:#fff}
 .kit-no-results[hidden],.kit-product-card[hidden]{display:none!important}
 @media(max-width:820px){
@@ -202,10 +195,6 @@ body.has-sale-live-selection{padding-bottom:94px}
  .kit-stock-toolbar{grid-template-columns:1fr;gap:8px;margin-top:15px}
  .kit-stock-toolbar>button{grid-column:auto}
  .kit-card-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
- .kit-status-metric{grid-column:1/-1}
- .kit-tracking{grid-template-columns:1fr;gap:9px}
- .kit-tracking>div{align-items:flex-start}
- .kit-tracking strong{text-align:right}
  .kit-action-popover{width:min(220px,calc(100vw - 56px))}
 }
 
@@ -330,18 +319,15 @@ v.innerHTML='<section class="panel"><div class="product-head"><div><h3>Products 
 function showStockDetails(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
 p.details=Array.isArray(p.details)?p.details.filter(d=>d&&d.unit):[];
-const lowCount=p.details.filter(d=>Number(d.qty)<=2).length;
 const cards=p.details.map((d,j)=>{
- const qty=Number(d.qty)||0,price=Number(d.packagePrice)||0,totalValue=qty*price;
- const statusKey=qty<=0?'out':qty<=2?'low':'in';
- const statusLabel=statusKey==='out'?'Out of stock':statusKey==='low'?'Running low':'In stock';
- const tracking=Number(d.packageServicesUsed||0);
- const previousCost=Number(d.lastUnitCost)>0?money(d.lastUnitCost):'Pending first package';
- return `<article class="kit-product-card" data-name="${esc(String(d.name||'').toLowerCase())}" data-status="${statusKey}">
+ const qty=Number(d.qty)||0,price=Number(d.packagePrice)||0;
+ const unit=String(d.unit||'units').toLowerCase();
+ const plural=qty===1?unit:(unit.endsWith('s')?unit:unit+'s');
+ return `<article class="kit-product-card" data-name="${esc(String(d.name||'').toLowerCase())}">
   <div class="kit-card-head">
    <div class="kit-product-identity">
     <h4>${esc(d.name)}</h4>
-    <p>${esc(d.unit)} · ${Number(d.contentAmount)>0?esc(d.contentAmount)+' '+esc(d.contentUnit||'ml')+' each':'Contents not set'}</p>
+    <p>${Number(d.contentAmount)>0?esc(d.contentAmount)+' '+esc(d.contentUnit||'ml')+' each':esc(d.unit)}</p>
    </div>
    <details class="kit-action-menu">
     <summary aria-label="Actions for ${esc(d.name)}" title="Product actions"><span aria-hidden="true">•••</span></summary>
@@ -355,23 +341,17 @@ const cards=p.details.map((d,j)=>{
    </details>
   </div>
   <div class="kit-card-metrics">
-   <div class="kit-metric"><span>Per unit</span><strong>${price>0?money(price):'Not entered'}</strong></div>
-   <div class="kit-metric"><span>Total stock value</span><strong>${money(totalValue)}</strong></div>
-   <div class="kit-metric kit-status-metric"><span>Status</span><b class="kit-stock-status ${statusKey}">${statusLabel}</b></div>
-  </div>
-  <div class="kit-tracking">
-   <div><span>Services in this package</span><strong>${tracking}</strong></div>
-   <div><span>Previous actual cost / service</span><strong>${previousCost}</strong></div>
+   <div class="kit-metric"><span>Available</span><strong>${qty} ${esc(plural)}</strong></div>
+   <div class="kit-metric"><span>Price per unit</span><strong>${price>0?money(price):'—'}</strong></div>
   </div>
  </article>`;
 }).join('');
-document.getElementById('view').innerHTML='<section class="panel kit-stock-panel"><div class="product-head kit-stock-heading"><div><span class="muted">SALON STOCK &amp; SUPPLIES</span><h3>'+esc(p.name)+' · Kit contents</h3><p class="muted">Manage package quantities, prices and usage. Service usage is counted automatically when a bill is saved.</p><span class="kit-stock-summary">'+p.details.length+' products · '+lowCount+' running low or out of stock</span></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back to stock</button></div><div class="kit-stock-toolbar"><label class="kit-search"><span aria-hidden="true">⌕</span><input id="kitProductSearch" type="search" placeholder="Search kit products..." oninput="filterKitProductCards()"></label><select id="kitProductFilter" aria-label="Filter products by stock status" onchange="filterKitProductCards()"><option value="all">All stock statuses</option><option value="in">In stock</option><option value="low">Running low</option><option value="out">Out of stock</option></select><button onclick="addKitProduct('+p.id+')">＋ Add kit product</button></div><div class="kit-product-list">'+(cards||'<div class="empty kit-empty">No kit products added yet. Use “Add kit product” to get started.</div>')+'</div><div class="empty kit-no-results" id="kitNoResults" hidden>No products match your search or filter.</div><p class="muted kit-stock-footnote">Stock status: running low at 2 units or fewer. Total stock value is calculated from quantity × per-unit purchase price.</p></section>';
+document.getElementById('view').innerHTML='<section class="panel kit-stock-panel"><div class="product-head kit-stock-heading"><div><h3>'+esc(p.name)+'</h3><span class="kit-stock-summary">'+p.details.length+' products</span></div><button class="secondary" onclick="products(document.getElementById(\'view\'))">← Back</button></div><div class="kit-stock-toolbar"><label class="kit-search"><span aria-hidden="true">⌕</span><input id="kitProductSearch" type="search" placeholder="Search products" oninput="filterKitProductCards()"></label><button onclick="addKitProduct('+p.id+')">＋ Add product</button></div><div class="kit-product-list">'+(cards||'<div class="empty kit-empty">No products added yet.</div>')+'</div><div class="empty kit-no-results" id="kitNoResults" hidden>No matching products.</div></section>';
 }
 function filterKitProductCards(){
 const search=(document.getElementById('kitProductSearch')?.value||'').trim().toLowerCase();
-const status=document.getElementById('kitProductFilter')?.value||'all';
 const cards=[...document.querySelectorAll('.kit-product-card')];let visible=0;
-cards.forEach(card=>{const matchName=card.dataset.name.includes(search),matchStatus=status==='all'||card.dataset.status===status;const show=matchName&&matchStatus;card.hidden=!show;if(show)visible++});
+cards.forEach(card=>{const show=card.dataset.name.includes(search);card.hidden=!show;if(show)visible++});
 const empty=document.getElementById('kitNoResults');if(empty)empty.hidden=visible>0||cards.length===0;
 }
 async function addKitProduct(i){
