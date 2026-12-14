@@ -299,7 +299,7 @@ d.packageId='pkg-'+id();
 d.packageStartedAt=today();
 if(d.stockLots.length){
 const lot=d.stockLots[0];d.packagePrice=Number(lot.unitPrice||0);lot.qty=Number(lot.qty)-1;if(lot.qty<=0)d.stockLots.shift();
-save();showStockDetails(stockId);return;
+save();showStockDetails(stockId);await uiAlert('A new '+d.name+' has been opened successfully. Stock and package details have been updated.','✓ '+d.name+' opened');return;
 }
 d.packagePrice=0;
 save();showStockDetails(stockId);
