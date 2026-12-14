@@ -514,7 +514,7 @@ const step=Math.max(10000,Math.ceil(Math.max(highest,Math.abs(lowest))/4/10000)*
 const max=Math.max(step,Math.ceil(highest/step)*step),min=lowest<0?-Math.ceil(Math.abs(lowest)/step)*step:0,range=Math.max(step,max-min);
 const y=v=>top+(max-v)/range*innerH,x=i=>left+i*(innerW/Math.max(1,series.length-1));
 const ticks=[];for(let v=min;v<=max+0.01;v+=step)ticks.push(v);
-const grid=ticks.map(v=>'<g><line x1="'+left+'" y1="'+y(v)+'" x2="'+(w-right)+'" y2="'+y(v)+'" stroke="'+(v===0?'#b9c8bf':'#e8ede9')+'" stroke-width="'+(v===0?'1.4':'1')+'"/><text x="'+(left-9)+'" y="'+(y(v)+3.5)+'" text-anchor="end" font-size="10" fill="#69776f">'+(v===0?'0':(v<0?'-':'')+'Rs '+Math.abs(v).toLocaleString('en-PK'))+'</text></g>').join('');
+const grid=ticks.map(v=>'<g><line x1="'+left+'" y1="'+y(v)+'" x2="'+(w-right)+'" y2="'+y(v)+'" stroke="'+(v===0?'#b9c8bf':'#e8ede9')+'" stroke-width="'+(v===0?'1.4':'1')+'"/><text x="'+(left-9)+'" y="'+(y(v)+3.5)+'" text-anchor="end" font-size="10" fill="#69776f">'+(v<0?'-':'')+Math.abs(v).toLocaleString('en-PK')+'</text></g>').join('');
 const coords=series.map((p,i)=>({x:x(i),y:y(p.net)}));
 const line=coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
 const colors=['#3978B8','#269B83','#D69B35','#8B6BB1','#D16C61','#4D9BB5','#7A8794','#547C62','#B17C4A','#5675A5','#9B6C91','#3E938C'];
