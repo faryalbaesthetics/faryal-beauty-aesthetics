@@ -379,12 +379,13 @@ const cards=p.details.map((d,j)=>{
  if(price>0)priceBatches.push({qty:1,price});
  (Array.isArray(d.stockLots)?d.stockLots:[]).forEach(lot=>{
   const lotQty=Math.max(0,Number(lot.qty)||0),lotPrice=Number(lot.unitPrice)||0;
-  if(lotQty<=0||lotPrice<=0)return;
+  if(lotQty<=0)return;
+  if(lot.priceNotRecorded||lotPrice<=0){priceBatches.push({qty:lotQty,price:null});return}
   const existing=priceBatches.find(batch=>batch.price===lotPrice);
   if(existing)existing.qty+=lotQty;else priceBatches.push({qty:lotQty,price:lotPrice});
  });
  const pricedQty=priceBatches.reduce((n,b)=>n+b.qty,0),unpricedQty=Math.max(0,qty-pricedQty);
- const batchPriceHtml=(priceBatches.length?priceBatches.map(batch=>'<span class="kit-price-batch"><b>'+batch.qty+' '+esc(plural)+'</b><span>'+money(batch.price)+' each</span></span>').join(''):'')+(unpricedQty?'<span class="kit-price-batch"><b>'+unpricedQty+' '+esc(plural)+'</b><span>Purchase price not recorded</span></span>':'')||'—';
+ const batchPriceHtml=(priceBatches.length?priceBatches.map(batch=>'<span class="kit-price-batch"><b>'+batch.qty+' '+esc(plural)+'</b><span>'+(batch.price===null?'Purchase price not recorded':money(batch.price)+' each')+'</span></span>').join(''):'')+(unpricedQty?'<span class="kit-price-batch"><b>'+unpricedQty+' '+esc(plural)+'</b><span>Purchase price not recorded</span></span>':'')||'—';
  return `<article class="kit-product-card" data-name="${esc(String(d.name||'').toLowerCase())}">
   <div class="kit-card-head">
    <div class="kit-product-identity">
@@ -434,9 +435,14 @@ let name=selectedName==='Other'?await uiPrompt('Enter product name','','Add kit 
 if(name===null||!String(name).trim())return;
 const units=['Bottle','Jar','Tube','Piece','Pack','Kit','Box','Sachet'];
 let unit=await uiSelect('Select the package type.',units.map(x=>({value:x,label:x})),'Bottle','Package type');if(unit===null)return;
-let content=await uiPrompt('Enter contents in each '+unit+' (number)','250','Contents per '+unit,'number');if(content===null)return;
-let contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a contents amount greater than zero.','Check contents');return}
-let contentUnit=await uiSelect('Select the contents measurement.',[{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'}],'ml','Contents measurement');if(contentUnit===null)return;
+let contentChoice=await uiSelect('Do you want to record contents for each '+unit+'?',[{value:'yes',label:'Yes, enter contents'},{value:'skip',label:'Skip contents'}],'yes','Optional contents');if(contentChoice===null)return;
+let contentAmount=0,contentUnit='';
+if(contentChoice==='yes'){
+ let content=await uiPrompt('Contents in each '+unit+' (leave blank to skip)','', 'Contents per '+unit,'number');if(content===null)return;
+ if(String(content).trim()!==''){contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a number greater than zero, or leave it blank.','Check contents');return}
+  contentUnit=await uiSelect('Select the contents measurement.',[{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'},{value:'pieces',label:'Pieces'},{value:'skip',label:'Skip measurement'}],'skip','Optional contents measurement');if(contentUnit===null)return;if(contentUnit==='skip')contentUnit='';
+ }
+}
 let qty=await uiPrompt('Available quantity (whole number)','0','Available quantity','number');if(qty===null)return;
 qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
 p.details=Array.isArray(p.details)?p.details:[];let rawPrice=await uiPrompt('Per unit purchase price (PKR)','0','Purchase price','number');if(rawPrice===null)return;let packagePrice=Number(rawPrice);if(!Number.isFinite(packagePrice)||packagePrice<0){await uiAlert('Enter a valid non-negative package price.','Check price');return}
@@ -485,9 +491,14 @@ async function editKitProductStock(i,j){
 const p=db.stockItems.find(x=>String(x.id)===String(i));const d=p?.details?.[j];if(!d||!d.unit)return;
 let name=await uiPrompt('Product name',d.name,'Edit kit product');if(name===null)return;if(!name.trim()){await uiAlert('Enter a product name.','Check product name');return}
 const units=['Bottle','Jar','Tube','Piece','Pack','Kit'];let unit=await uiSelect('Choose the unit used when ordering this product.',units.map(x=>({value:x,label:x})),d.unit,'Edit package unit');if(unit===null)return;
-let content=await uiPrompt('Contents in each '+unit+' (enter 0 if not applicable)',String(d.contentAmount??0),'Contents per '+unit,'number');if(content===null)return;
-let contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<0){await uiAlert('Enter a valid non-negative contents amount.','Check contents');return}
-let contentUnit=await uiSelect('What does the contents amount measure?', [{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'},{value:'pieces',label:'Pieces'}],d.contentUnit||'ml','Contents measurement');if(contentUnit===null)return;
+let contentChoice=await uiSelect('Do you want to record contents for this product?',[{value:'yes',label:'Yes, edit contents'},{value:'skip',label:'Skip / clear contents'}],Number(d.contentAmount)>0?'yes':'skip','Optional contents');if(contentChoice===null)return;
+let contentAmount=0,contentUnit='';
+if(contentChoice==='yes'){
+ let content=await uiPrompt('Contents in each '+unit+' (leave blank to skip)',String(Number(d.contentAmount)||''),'Contents per '+unit,'number');if(content===null)return;
+ if(String(content).trim()!==''){contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a number greater than zero, or leave it blank.','Check contents');return}
+  contentUnit=await uiSelect('Select the contents measurement.',[{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'},{value:'pieces',label:'Pieces'},{value:'skip',label:'Skip measurement'}],d.contentUnit||'skip','Optional contents measurement');if(contentUnit===null)return;if(contentUnit==='skip')contentUnit='';
+ }
+}
 let priceText=await uiPrompt('Per unit purchase price (PKR)',String(d.packagePrice??0),'Edit kit product price','number');if(priceText===null)return;
 let packagePrice=Number(priceText);if(!Number.isFinite(packagePrice)||packagePrice<0){await uiAlert('Enter a valid non-negative package price.','Check price');return}
 let qtyText=await uiPrompt('Total available quantity ('+unit+')',String(Math.max(0,Number(d.qty)||0)),'Edit available stock quantity','number');if(qtyText===null)return;
