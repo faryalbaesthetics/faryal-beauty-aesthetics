@@ -404,16 +404,15 @@ s.name=name;s.category=category;s.price=price;if(category.toLowerCase()==='facia
 }
 async function editProduct(i){
 const p=db.products.find(x=>String(x.id)===String(i));if(!p)return;
-openEditForm('Edit / Restock '+p.name,[
+openEditForm('Edit product '+p.name,[
 {key:'name',label:'Product name',value:p.name},
-{key:'currentQty',label:'Current quantity (units)',value:Number(p.qty)||0,type:'number',readonly:true},
-{key:'addQty',label:'Quantity to add (restock)',value:0,type:'number',min:'0',step:'1'},
+{key:'qty',label:'Current quantity (units)',value:Number(p.qty)||0,type:'number',min:'0',step:'1'},
 {key:'buy',label:'Purchase price per unit (PKR)',value:Number(p.buy)||0,type:'number',min:'0',step:'any'},
 {key:'sell',label:'Selling price per unit (PKR)',value:Number(p.sell)||0,type:'number',min:'0',step:'any'}
 ],async v=>{
-const name=String(v.name||'').trim(),addQty=Number(v.addQty),buy=Number(v.buy),sell=Number(v.sell);
-if(!name||!Number.isSafeInteger(addQty)||addQty<0||!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0){await uiAlert('Check the product name, restock quantity and prices. Quantity must be a whole number of zero or more.','Check product details');return false}
-p.name=name;p.qty=Math.max(0,Number(p.qty)||0)+addQty;p.buy=buy;p.sell=sell;save();render();
+const name=String(v.name||'').trim(),qty=Number(v.qty),buy=Number(v.buy),sell=Number(v.sell);
+if(!name||!Number.isSafeInteger(qty)||qty<0||!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0){await uiAlert('Check the product name, current quantity and prices. Quantity must be a whole number of zero or more.','Check product details');return false}
+p.name=name;p.qty=qty;p.buy=buy;p.sell=sell;save();render();
 });
 }
 function products(v){
@@ -561,15 +560,14 @@ async function addStockItem(){let n=await uiPrompt('Stock item or kit name','','
 let activeEditForm=null;function openEditForm(title,fields,onSave){const old=document.getElementById('fbaEditForm');if(old)old.remove();const overlay=document.createElement('div');overlay.id='fbaEditForm';overlay.className='fba-dialog-backdrop';overlay.innerHTML='<section class="fba-dialog fba-edit-dialog" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3><div class="fba-edit-fields">'+fields.map(f=>'<label class="field"><span>'+esc(f.label)+'</span>'+(f.options?'<select id="fbaEdit_'+esc(f.key)+'">'+f.options.map(o=>'<option value="'+esc(o.value)+'" '+(String(o.value)===String(f.value)?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>':'<input id="fbaEdit_'+esc(f.key)+'" type="'+(f.type||'text')+'" value="'+esc(f.value??'')+'" '+(f.min!==undefined?'min="'+f.min+'"':'')+' '+(f.step!==undefined?'step="'+f.step+'"':'')+' '+(f.readonly?'readonly aria-readonly="true"':'')+'>')+'</label>').join('')+'</div><div class="fba-dialog-actions"><button type="button" class="fba-dialog-cancel" onclick="closeEditForm()">Cancel</button><button type="button" class="fba-dialog-ok" onclick="saveEditForm()">Save Changes</button></div></section>';document.body.appendChild(overlay);activeEditForm=onSave;overlay.addEventListener('click',e=>{if(e.target===overlay)closeEditForm()})}function closeEditForm(){document.getElementById('fbaEditForm')?.remove();activeEditForm=null}async function saveEditForm(){if(!activeEditForm)return;const fn=activeEditForm,vals={};document.querySelectorAll('#fbaEditForm [id^="fbaEdit_"]').forEach(el=>vals[el.id.slice(8)]=el.value);const result=await fn(vals);if(result!==false)closeEditForm()}async function editStockItem(i){
 let p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
 const cats=['Facial','HydraFacial','Manicure','Pedicure','Hair','Spa','Aesthetics','General'].map(x=>({value:x,label:x==='Aesthetics'?'Other Aesthetics':x}));
-openEditForm('Edit / Restock '+p.name,[
+openEditForm('Edit stock item '+p.name,[
 {key:'name',label:'Stock item name',value:p.name},
 {key:'category',label:'Stock category',value:p.stockCategory||inferStockCategory(p),options:cats},
-{key:'currentQty',label:'Current quantity (units)',value:Number(p.qty)||0,type:'number',readonly:true},
-{key:'addQty',label:'Quantity to add (restock)',value:0,type:'number',min:'0',step:'1'}
+{key:'qty',label:'Current quantity (units)',value:Number(p.qty)||0,type:'number',min:'0',step:'1'}
 ],async v=>{
-const name=String(v.name||'').trim(),addQty=Number(v.addQty);
-if(!name||!Number.isSafeInteger(addQty)||addQty<0){await uiAlert('Enter a stock item name and a whole-number restock quantity of zero or more.','Check stock details');return false}
-p.name=name;p.stockCategory=v.category;p.isFacialKit=v.category==='Facial';p.qty=Math.max(0,Number(p.qty)||0)+addQty;save();render();
+const name=String(v.name||'').trim(),qty=Number(v.qty);
+if(!name||!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a stock item name and a whole-number current quantity of zero or more.','Check stock details');return false}
+p.name=name;p.stockCategory=v.category;p.isFacialKit=v.category==='Facial';p.qty=qty;save();render();
 })
 }
 async function removeStockItem(i){let index=db.stockItems.findIndex(x=>String(x.id)===String(i));if(index<0)return;let p=db.stockItems[index];const linked=db.services.filter(s=>String(s.kitId)===String(p.id)||(s.extraStockIds||[]).some(x=>String(x)===String(p.id)));let message='Remove "'+p.name+'" from Salon Stock & Supplies? Its kit products and their stock records will also be removed.';if(linked.length)message+=' '+linked.length+' service(s) currently use this stock item; their linked stock setup will be cleared.';if(!await uiConfirm(message,'Remove stock item','Remove item'))return;linked.forEach(s=>{if(String(s.kitId)===String(p.id))s.kitId=null;s.extraStockIds=(s.extraStockIds||[]).filter(x=>String(x)!==String(p.id))});db.stockItems.splice(index,1);save();render()}
