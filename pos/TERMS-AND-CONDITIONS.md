@@ -22,7 +22,7 @@ This policy is designed for customer-facing disclosure and POS workflow consiste
 ## 3. Pending prepaid services
 
 - A customer who has paid for a service but does not wish to receive it on the purchase date may ask staff to mark that service line as **PENDING** on the original invoice.
-- The standard redemption window is five calendar days from the original purchase date.
+- The standard redemption window is five days from the original purchase date.
 - Before expiry, the customer may receive the original service or request an eligible equal- or higher-value replacement; any additional amount is payable.
 - If salon availability or a salon-initiated rescheduling prevents redemption within the five-day period, staff must refer the case to management rather than automatically denying the customer.
 - The POS retains the original sale and records the service line's pending and redemption status. Pending status is not a second sale and must not create duplicate revenue.
@@ -62,7 +62,7 @@ This policy is designed for customer-facing disclosure and POS workflow consiste
 ## 9. POS transaction controls
 
 - **PAID:** completed payment record; preserve receipt and itemized amounts.
-- **PENDING:** paid service line awaiting delivery; store purchase timestamp and five-calendar-day due date.
+- **PENDING:** paid service line awaiting delivery; store purchase timestamp and five-day due date.
 - **REDEEMED:** service delivered; record redemption timestamp and staff confirmation; prevent duplicate redemption.
 - **EXPIRED:** pending service line passed its standard redemption window; block routine redemption but provide a management review path for salon-caused delay or legally protected claims.
 - **CANCELLED:** internal transaction correction only. Require confirmation, record the reason/authorized staff member, reverse relevant stock and costing once, and retain the original invoice/audit history. A bill cancellation is not automatically a customer cash refund.
