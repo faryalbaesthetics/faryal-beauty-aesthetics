@@ -455,6 +455,12 @@ const existing=(db.serviceCategories||[]).find(x=>String(x).toLowerCase()===cust
 if(existing)return existing;
 db.serviceCategories=db.serviceCategories||[];db.serviceCategories.push(custom);return custom;
 }
+function wireServicePricingFields(){
+const category=document.getElementById('fbaEdit_category'),enabled=document.getElementById('fbaEdit_polisherEnabled'),priceWrap=document.getElementById('fbaField_polisherPrice');
+if(!category||!enabled||!priceWrap)return;
+const update=()=>{const facial=category.value==='Facial',showPrice=facial&&enabled.checked;document.getElementById('fbaField_polisherEnabled').style.display=facial?'grid':'none';priceWrap.style.display=showPrice?'grid':'none';};
+category.addEventListener('change',update);enabled.addEventListener('change',update);update();
+}
 async function addService(){
 const categories=serviceCategoryOptions();
 const kits=db.stockItems.filter(k=>!k.sharedConsumable);
@@ -462,51 +468,52 @@ openEditForm('Add new service',[
 {key:'name',label:'Service name',value:''},
 {key:'category',label:'Category',value:'Facial',options:categories},
 {key:'customCategory',label:'New category name',value:'',hidden:true},
-{key:'price',label:'Price without Polisher (PKR)',value:'0',type:'number',min:'0',step:'any'},
-{key:'polisherPrice',label:'Price with Polisher (PKR)',value:'0',type:'number',min:'0',step:'any'},
+{key:'price',label:'Service price (PKR)',value:'0',type:'number',min:'0',step:'any'},
+{key:'polisherEnabled',label:'Offer this facial with Polisher?',value:false,type:'checkbox',hidden:false},
+{key:'polisherPrice',label:'Price with Polisher (PKR)',value:'0',type:'number',min:'0',step:'any',hidden:true},
 {key:'active',label:'Availability',value:'active',options:[{value:'active',label:'Active'},{value:'inactive',label:'Inactive'}]},
 {key:'kitId',label:'Kit / supplies',value:'',options:[{value:'',label:'No kits usage'},...kits.map(k=>({value:String(k.id),label:k.name}))]}
 ],async v=>{
-const name=String(v.name||'').trim(),category=resolveServiceCategory(v),price=Number(v.price),polisherPrice=Number(v.polisherPrice);
+const name=String(v.name||'').trim(),category=resolveServiceCategory(v),price=Number(v.price),isFacial=category.toLowerCase()==='facial',withPolisher=isFacial&&v.polisherEnabled===true,polisherPrice=Number(v.polisherPrice);
 if(!name||!category||!Number.isFinite(price)||price<0){await uiAlert('Enter a service name, category and valid non-negative price.','Check service details');return false}
-const isFacial=category.toLowerCase()==='facial'&&!/gino|guino|guinot/i.test(name);
-if(isFacial&&(!Number.isFinite(polisherPrice)||polisherPrice<0)){await uiAlert('Enter a valid non-negative price with Polisher.','Check facial pricing');return false}
+if(withPolisher&&(!Number.isFinite(polisherPrice)||polisherPrice<0)){await uiAlert('Enter a valid non-negative price with Polisher.','Check facial pricing');return false}
 const kit=v.kitId?db.stockItems.find(k=>String(k.id)===String(v.kitId)):null;
 if(v.kitId&&!kit){await uiAlert('That kit is no longer available.','Kit unavailable');return false}
-db.services.push({id:id(),name,category,price,polisherPrice:isFacial?polisherPrice:price,polisherEnabled:isFacial,polisherStockId:isFacial?(db.stockItems.find(k=>k.sharedConsumable||String(k.name||'').toLowerCase()==='face polisher')?.id||null):null,active:v.active==='active',kitId:kit?kit.id:null});
+db.services.push({id:id(),name,category,price,polisherPrice:withPolisher?polisherPrice:price,polisherEnabled:withPolisher,polisherStockId:withPolisher?(db.stockItems.find(k=>k.sharedConsumable||String(k.name||'').toLowerCase()==='face polisher')?.id||null):null,active:v.active==='active',kitId:kit?kit.id:null});
 save();render();
 });
-wireServiceCategoryCustomField();
+wireServiceCategoryCustomField();wireServicePricingFields();
 }
 function editService(i){
 const service=db.services.find(x=>String(x.id)===String(i));if(!service)return;
-const facial=String(service.category||'').toLowerCase()==='facial'&&!/gino|guino|guinot/i.test(service.name||'');
 const categories=serviceCategoryOptions(service.category);
 const kits=db.stockItems.filter(k=>!k.sharedConsumable&&inferStockCategory(k)===serviceSupplyCategory(service));
 const kitOptions=[{value:'',label:'No kits usage'},...kits.map(k=>({value:String(k.id),label:k.name}))];
+const wasFacial=String(service.category||'').toLowerCase()==='facial';
+const enabled=wasFacial&&service.polisherEnabled===true;
 openEditForm('Edit service '+service.name,[
 {key:'name',label:'Service name',value:service.name},
 {key:'category',label:'Category',value:service.category||'Other',options:categories},
 {key:'customCategory',label:'New category name',value:'',hidden:true},
-{key:'price',label:'Price without Polisher (PKR)',value:Number(service.price)||0,type:'number',min:'0',step:'any'},
-{key:'polisherPrice',label:'Price with Polisher (PKR)',value:Number(service.polisherPrice??service.price)||0,type:'number',min:'0',step:'any'},
+{key:'price',label:'Service price (PKR)',value:Number(service.price)||0,type:'number',min:'0',step:'any'},
+{key:'polisherEnabled',label:'Offer this facial with Polisher?',value:enabled,type:'checkbox'},
+{key:'polisherPrice',label:'Price with Polisher (PKR)',value:Number(service.polisherPrice??service.price)||0,type:'number',min:'0',step:'any',hidden:!enabled},
 {key:'active',label:'Availability',value:service.active===false?'inactive':'active',options:[{value:'active',label:'Active'},{value:'inactive',label:'Inactive'}]},
 {key:'kitId',label:'Kit / supplies',value:service.kitId==null?'':String(service.kitId),options:kitOptions}
 ],async v=>{
-const name=String(v.name||'').trim(),category=resolveServiceCategory(v),price=Number(v.price),polisherPrice=Number(v.polisherPrice);
+const name=String(v.name||'').trim(),category=resolveServiceCategory(v),price=Number(v.price),isFacial=category.toLowerCase()==='facial',withPolisher=isFacial&&v.polisherEnabled===true,polisherPrice=Number(v.polisherPrice);
 if(!name||!category||!Number.isFinite(price)||price<0){await uiAlert('Enter a service name, category and valid non-negative price.','Check service details');return false}
-const isFacial=category.toLowerCase()==='facial'&&!/gino|guino|guinot/i.test(name);
-if(isFacial&&(!Number.isFinite(polisherPrice)||polisherPrice<0)){await uiAlert('Enter a valid non-negative price with Polisher.','Check facial pricing');return false}
+if(withPolisher&&(!Number.isFinite(polisherPrice)||polisherPrice<0)){await uiAlert('Enter a valid non-negative price with Polisher.','Check facial pricing');return false}
 const kit=v.kitId?db.stockItems.find(k=>String(k.id)===String(v.kitId)):null;
 if(v.kitId&&!kit){await uiAlert('That kit is no longer available.','Kit unavailable');return false}
 service.name=name;service.category=category;service.price=price;service.active=v.active==='active';
-service.polisherEnabled=isFacial;service.polisherPrice=isFacial?polisherPrice:price;
+service.polisherEnabled=withPolisher;service.polisherPrice=withPolisher?polisherPrice:price;
 service.kitId=kit?kit.id:null;
-if(isFacial)service.polisherStockId=db.stockItems.find(k=>k.sharedConsumable||String(k.name||'').toLowerCase()==='face polisher')?.id||service.polisherStockId||null;
-else if(/gino|guino|guinot/i.test(name))service.polisherStockId=null;
+if(withPolisher)service.polisherStockId=db.stockItems.find(k=>k.sharedConsumable||String(k.name||'').toLowerCase()==='face polisher')?.id||service.polisherStockId||null;
+else service.polisherStockId=null;
 save();render();
 });
-wireServiceCategoryCustomField();
+wireServiceCategoryCustomField();wireServicePricingFields();
 }
 async function removeService(i){
 const index=db.services.findIndex(x=>String(x.id)===String(i));if(index<0)return;
@@ -710,7 +717,7 @@ if(db.stockItems.some(x=>String(x.name||'').trim().toLowerCase()===name.toLowerC
 db.stockItems.push({id:id(),name,qty,details:[],stockCategory:v.category,isFacialKit:v.category==='Facial'});save();render();
 });
 }
-let activeEditForm=null;function openEditForm(title,fields,onSave){const old=document.getElementById('fbaEditForm');if(old)old.remove();const overlay=document.createElement('div');overlay.id='fbaEditForm';overlay.className='fba-dialog-backdrop';overlay.innerHTML='<section class="fba-dialog fba-edit-dialog" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3><div class="fba-edit-fields">'+fields.map(f=>'<label id="fbaField_'+esc(f.key)+'" class="field" '+(f.hidden?'style="display:none"':'')+'><span>'+esc(f.label)+'</span>'+(f.options?'<select id="fbaEdit_'+esc(f.key)+'">'+f.options.map(o=>'<option value="'+esc(o.value)+'" '+(String(o.value)===String(f.value)?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>':'<input id="fbaEdit_'+esc(f.key)+'" type="'+(f.type||'text')+'" value="'+esc(f.value??'')+'" '+(f.min!==undefined?'min="'+f.min+'"':'')+' '+(f.step!==undefined?'step="'+f.step+'"':'')+' '+(f.readonly?'readonly aria-readonly="true"':'')+'>')+'</label>').join('')+'</div><div class="fba-dialog-actions"><button type="button" class="fba-dialog-cancel" onclick="closeEditForm()">Cancel</button><button type="button" class="fba-dialog-ok" onclick="saveEditForm()">Save Changes</button></div></section>';document.body.appendChild(overlay);activeEditForm=onSave;overlay.addEventListener('click',e=>{if(e.target===overlay)closeEditForm()})}function closeEditForm(){document.getElementById('fbaEditForm')?.remove();activeEditForm=null}async function saveEditForm(){if(!activeEditForm)return;const fn=activeEditForm,vals={};document.querySelectorAll('#fbaEditForm [id^="fbaEdit_"]').forEach(el=>vals[el.id.slice(8)]=el.value);const result=await fn(vals);if(result!==false)closeEditForm()}async function editStockItem(i){
+let activeEditForm=null;function openEditForm(title,fields,onSave){const old=document.getElementById('fbaEditForm');if(old)old.remove();const overlay=document.createElement('div');overlay.id='fbaEditForm';overlay.className='fba-dialog-backdrop';overlay.innerHTML='<section class="fba-dialog fba-edit-dialog" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3><div class="fba-edit-fields">'+fields.map(f=>'<label id="fbaField_'+esc(f.key)+'" class="field" '+(f.hidden?'style="display:none"':'')+'><span>'+esc(f.label)+'</span>'+(f.type==='checkbox'?'<input id="fbaEdit_'+esc(f.key)+'" type="checkbox" '+(f.value?'checked':'')+' style="width:20px;height:20px;accent-color:var(--green,#28513b)">':f.options?'<select id="fbaEdit_'+esc(f.key)+'">'+f.options.map(o=>'<option value="'+esc(o.value)+'" '+(String(o.value)===String(f.value)?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>':'<input id="fbaEdit_'+esc(f.key)+'" type="'+(f.type||'text')+'" value="'+esc(f.value??'')+'" '+(f.min!==undefined?'min="'+f.min+'"':'')+' '+(f.step!==undefined?'step="'+f.step+'"':'')+' '+(f.readonly?'readonly aria-readonly="true"':'')+'>')+'</label>').join('')+'</div><div class="fba-dialog-actions"><button type="button" class="fba-dialog-cancel" onclick="closeEditForm()">Cancel</button><button type="button" class="fba-dialog-ok" onclick="saveEditForm()">Save Changes</button></div></section>';document.body.appendChild(overlay);activeEditForm=onSave;overlay.addEventListener('click',e=>{if(e.target===overlay)closeEditForm()})}function closeEditForm(){document.getElementById('fbaEditForm')?.remove();activeEditForm=null}async function saveEditForm(){if(!activeEditForm)return;const fn=activeEditForm,vals={};document.querySelectorAll('#fbaEditForm [id^="fbaEdit_"]').forEach(el=>vals[el.id.slice(8)]=el.type==='checkbox'?el.checked:el.value);const result=await fn(vals);if(result!==false)closeEditForm()}async function editStockItem(i){
 let p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
 const cats=['Facial','HydraFacial','Manicure','Pedicure','Hair','Spa','Aesthetics','General'].map(x=>({value:x,label:x==='Aesthetics'?'Other Aesthetics':x}));
 openEditForm('Edit stock item '+p.name,[
