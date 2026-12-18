@@ -362,13 +362,13 @@ function renderServiceControls(s){if(!s.items?.some(x=>x.itemType==='Service'))r
 
 function receiptTermsHtml(){
  const terms=[
-  "For change-of-mind purchases, cash refunds are not offered. Exchanges are available for equal or higher value; the client pays any difference. No cash balance is paid for a lower-value exchange.",
-  "Services marked PENDING must be redeemed within five days of purchase. Please contact management if salon availability prevents timely redemption.",
-  "Please give at least 24 hours’ notice to cancel or reschedule an appointment.",
-  "Late arrivals are handled by management according to appointment availability.",
-  "Packages and promotions have separate validity periods and conditions, disclosed at purchase.",
-  "Aesthetic treatments require a suitability assessment, relevant disclosures and informed client consent.",
-  "These terms do not limit statutory consumer rights, including rights relating to defective products or deficient services."
+  "Purchases are non-refundable, subject to applicable consumer rights.",
+  "Exchanges are permitted for equal or higher-value purchases. Any difference is payable.",
+  "Pending services are valid for five calendar days.",
+  "Appointment cancellation requires 24 hours' notice.",
+  "Late arrivals are subject to management discretion.",
+  "Packages and promotions have separate conditions.",
+  "Aesthetic treatments require suitability assessment and consent."
  ];
  return '<div class="receipt-terms"><div class="receipt-terms-heading">TERMS &amp; CONDITIONS</div>'+terms.map((term,index)=>'<div class="receipt-term"><b>'+(index+1)+'.</b><span>'+esc(term)+'</span></div>').join('')+'</div>';
 }
@@ -673,7 +673,7 @@ async function runPosUnitTests(){
   await test('Redeeming a due service records usage again',async()=>{const item={itemType:'Service',id:'svc',name:'Test Facial',qty:2,_lineId:'line-redemption',serviceFulfillment:{status:'DUE',dueAt:Date.now()}};db.sales=[{id:'sale2',status:'ACTIVE',items:[item],kitUsage:[],kitCost:0}];await redeemService('sale2','line-redemption');eq(item.serviceFulfillment.status,'REDEEMED');eq(db.stockItems[0].details[0].packageServicesUsed,2);eq(db.stockItems[1].details[0].packageServicesUsed,2);eq(db.sales[0].kitUsage.length,2)});
   db=fixture();
   await test('Opening a new package archives prior usage, finalizes cost and resets current sessions',async()=>{const d=db.stockItems[0].details[0];d.packageServicesUsed=5;d.packageId='old-package';d.packagePrice=2500;d.qty=3;d.stockLots=[{qty:2,unitPrice:2700,receivedAt:'test'}];db.sales=[{kitUsage:[{stockId:'kit',packageId:'old-package',count:5,cost:500,costFinalized:false}],kitCost:500}];await replaceKitPackage('kit',0);eq(d.packageHistory.length,1);eq(d.packageHistory[0].servicesProvided,5);near(d.packageHistory[0].costPerService,500);eq(d.packageServicesUsed,0);eq(d.packageId==='old-package',false);eq(d.packagePrice,2700);eq(d.qty,2);eq(d.stockLots[0].qty,1);near(db.sales[0].kitUsage[0].cost,2500);eq(db.sales[0].kitUsage[0].costFinalized,true)});
-  await test('Receipt prints seven concise terms and preserves statutory consumer rights',()=>{const html=receiptTermsHtml();eq((html.match(/class="receipt-term"/g)||[]).length,7);if(!html.includes('statutory consumer rights'))throw Error('Statutory rights notice missing')});
+  await test('Receipt prints seven concise terms and preserves statutory consumer rights',()=>{const html=receiptTermsHtml();eq((html.match(/class="receipt-term"/g)||[]).length,7);if(!html.includes('subject to applicable consumer rights'))throw Error('Consumer rights notice missing')});
   await test('Pending service expiry remains five days',()=>{const now=Date.now();eq(serviceLineState({serviceFulfillment:{status:'DUE',dueAt:now-4*86400000}}),'DUE');eq(serviceLineState({serviceFulfillment:{status:'DUE',dueAt:now-6*86400000}}),'EXPIRED')});
   db=fixture();
   await test('Cancelling a bill restores product quantity and reverses kit usage',async()=>{const d=db.stockItems[0].details[0],p=db.products[0];d.packageServicesUsed=2;d.totalServicesUsed=2;db.sales=[{id:'cancel1',status:'ACTIVE',items:[{itemType:'Product',id:'prod',qty:2},{itemType:'Service',id:'svc',qty:2,_lineId:'cancel-line'}],kitUsage:[{stockId:'kit',packageId:d.packageId,count:2,cost:20}],kitCost:20,customerId:null,total:500}];await cancelGeneratedSale('cancel1');eq(p.qty,6);eq(d.packageServicesUsed,0);eq(db.sales[0].status,'CANCELLED');eq(db.sales[0].kitUsage.length,0)});
