@@ -458,9 +458,17 @@ if(!name||!Number.isSafeInteger(qty)||qty<0||!Number.isFinite(buy)||buy<0||!Numb
 p.name=name;p.qty=qty;p.buy=buy;p.sell=sell;save();render();
 });
 }
+async function removeProduct(i){
+const index=db.products.findIndex(x=>String(x.id)===String(i));if(index<0)return;
+const product=db.products[index];
+const sold=db.sales.some(s=>(s.items||[]).some(item=>String(item.id)===String(product.id)&&item.itemType==='Product'));
+const warning=sold?' Past invoices and recorded sales will remain unchanged.':'';
+if(!await uiConfirm('Remove "'+product.name+'" from Products for Sale?'+warning,'Remove product','Remove product'))return;
+db.products.splice(index,1);save();render();
+}
 function products(v){
 const low=p=>Number(p.qty)<=5;const stockLow=p=>Number(p.qty)<=2;
-const productRows=db.products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+p.qty+'</td><td>'+money(p.buy)+'</td><td>'+money(p.sell)+'</td><td>'+(low(p)?'<span class="tag">Low stock</span>':'In stock')+'</td><td><button class="secondary" onclick="editProduct('+p.id+')">Edit / Restock</button></td></tr>').join('');
+const productRows=db.products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+p.qty+'</td><td>'+money(p.buy)+'</td><td>'+money(p.sell)+'</td><td>'+(low(p)?'<span class="tag">Low stock</span>':'In stock')+'</td><td><div class="actions"><button class="secondary" onclick="editProduct('+p.id+')">Edit / Restock</button><button class="danger" onclick="removeProduct('+p.id+')">Remove</button></div></td></tr>').join('');
 const shared=db.stockItems.filter(p=>p.sharedConsumable||String(p.name||'').toLowerCase()==='face polisher');
 const regular=db.stockItems.filter(p=>!shared.includes(p));
 const stockRows=regular.map(p=>{p.details=Array.isArray(p.details)?p.details:[];return '<tr><td>'+esc(p.name)+'<small class="muted" style="display:block">'+esc(inferStockCategory(p))+'</small></td><td>'+Number(p.qty||0)+'</td><td><div class="actions"><button class="secondary" onclick="showStockDetails('+p.id+')">View Kit Contents ('+p.details.length+')</button><button class="secondary" onclick="editStockItem('+p.id+')">Edit / Restock</button><button class="danger" onclick="removeStockItem('+p.id+')">Remove</button></div></td></tr>'}).join('');
