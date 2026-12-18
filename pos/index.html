@@ -408,6 +408,19 @@ async function addFacialKitOption(){let n=await uiPrompt('New facial kit name','
 function services(v){ensureFacialKitStock();v.innerHTML='<section class="panel"><div class="actions"><button onclick="addService()">＋ Add service</button></div><p class="muted">Choose the relevant stock kit or supplies for each service. Stock options are filtered by the service category and managed under Salon Stock & Supplies.</p><div class="tablewrap"><table><thead><tr><th>Service</th><th>Category</th><th>Price</th><th>Kit / supplies</th><th>Status</th><th></th></tr></thead><tbody>'+db.services.filter(x=>!x.hiddenPolisherVariant).map(x=>{let gino=isGinoFacial(x),polisher=String(x.category||'').toLowerCase()==='facial'&&!gino&&x.polisherEnabled,cat=serviceSupplyCategory(x),kits=db.stockItems.filter(k=>!k.sharedConsumable&&inferStockCategory(k)===cat);return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td>'+money(x.price)+(polisher?'<small class="muted">With Polisher: '+money(x.polisherPrice)+'</small>':'')+'</td><td><select id="serviceKit_'+x.id+'" style="min-width:165px;padding:8px;border:1px solid var(--line);border-radius:8px">'+kits.map(k=>'<option value="'+esc(k.id)+'" '+(String(x.kitId||'')===String(k.id)?'selected':'')+'>'+esc(k.name)+'</option>').join('')+'<option value="" '+(!x.kitId?'selected':'')+'>No kits usage</option></select><button class="secondary" style="margin-top:5px" onclick="saveServiceKit('+x.id+')">Save kit</button></td><td>'+(x.active?'Active':'Inactive')+'</td><td><div class="actions"><button class="secondary" onclick="editService('+x.id+')">Edit</button><button class="danger" onclick="removeService('+x.id+')">Remove</button></div></td></tr>'}).join('')+'</tbody></table></div></section>'}
 function saveServiceKit(i){let x=db.services.find(s=>String(s.id)===String(i)),el=document.getElementById('serviceKit_'+i);if(!x||!el)return;let kit=el.value?db.stockItems.find(k=>String(k.id)===String(el.value)):null;if(el.value&&!kit){uiAlert('That kit is no longer available.','Kit unavailable');return}x.kitId=kit?kit.id:null;save();uiAlert(x.name+' kit saved.','Saved')}
 function viewSharedBatches(i){let p=db.stockItems.find(k=>String(k.id)===String(i)),d=p?.details?.[0];if(!p||!d)return;let rows=[];if(Number(d.packagePrice)>0)rows.push('Currently opened: 1 '+d.unit+' · '+money(d.packagePrice)+' · '+Number(d.packageServicesUsed||0)+' sessions used');(d.stockLots||[]).forEach((l,n)=>{if(Number(l.qty)>0)rows.push('Batch '+(n+1)+': '+Number(l.qty)+' '+d.unit+(Number(l.qty)===1?'':'s')+' · '+money(l.unitPrice)+' each · Received '+(l.receivedAt||'—'))});uiAlert(rows.length?rows.join('\n'):'No purchase batches recorded yet.','Purchase batches — '+p.name)}
+async function addProduct(){
+openEditForm('Add product for sale',[
+{key:'name',label:'Product name',value:''},
+{key:'qty',label:'Opening quantity (units)',value:'0',type:'number',min:'0',step:'1'},
+{key:'buy',label:'Purchase price per unit (PKR)',value:'0',type:'number',min:'0',step:'any'},
+{key:'sell',label:'Selling price per unit (PKR)',value:'0',type:'number',min:'0',step:'any'}
+],async v=>{
+const name=String(v.name||'').trim(),qty=Number(v.qty),buy=Number(v.buy),sell=Number(v.sell);
+if(!name||!Number.isSafeInteger(qty)||qty<0||!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0){await uiAlert('Check the product name, opening quantity and prices. Quantity must be a whole number of zero or more.','Check product details');return false}
+if(db.products.some(x=>String(x.name||'').trim().toLowerCase()===name.toLowerCase())){await uiAlert('A sale product with this name already exists.','Already exists');return false}
+db.products.push({id:id(),name,qty,buy,sell});save();render();
+});
+}
 async function addService(){
 const categories=['Facial','Aesthetics','Nails','Hair','Spa','Other'].map(x=>({value:x,label:x}));
 const kits=db.stockItems.filter(k=>!k.sharedConsumable);
@@ -556,25 +569,26 @@ if(event.key==='Escape')document.querySelectorAll('.kit-action-menu[open]').forE
 });
 async function addKitProduct(i){
 const p=db.stockItems.find(x=>String(x.id)===String(i));if(!p)return;
-const productNames=['Cleanser','Toner','Scrub','Massage Cream','Face Mask','Serum','Moisturizer','Sunscreen','Bleach','Wax','Shampoo','Conditioner','Hair Serum','Nail Polish','Cuticle Oil','Other'];
-let selectedName=await uiSelect('Choose a product or select Other to type a custom name.',productNames.map(x=>({value:x,label:x})),'Cleanser','Add kit product');
-if(selectedName===null)return;
-let name=selectedName==='Other'?await uiPrompt('Enter product name','','Add kit product'):selectedName;
-if(name===null||!String(name).trim())return;
-const units=['Bottle','Jar','Tube','Piece','Pack','Kit','Box','Sachet'];
-let unit=await uiSelect('Select the package type.',units.map(x=>({value:x,label:x})),'Bottle','Package type');if(unit===null)return;
-let contentChoice=await uiSelect('Do you want to record contents for each '+unit+'?',[{value:'yes',label:'Yes, enter contents'},{value:'skip',label:'Skip contents'}],'yes','Optional contents');if(contentChoice===null)return;
-let contentAmount=0,contentUnit='';
-if(contentChoice==='yes'){
- let content=await uiPrompt('Contents in each '+unit+' (leave blank to skip)','', 'Contents per '+unit,'number');if(content===null)return;
- if(String(content).trim()!==''){contentAmount=Number(content);if(!Number.isFinite(contentAmount)||contentAmount<=0){await uiAlert('Enter a number greater than zero, or leave it blank.','Check contents');return}
-  contentUnit=await uiSelect('Select the contents measurement.',[{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'},{value:'pieces',label:'Pieces'},{value:'skip',label:'Skip measurement'}],'skip','Optional contents measurement');if(contentUnit===null)return;if(contentUnit==='skip')contentUnit='';
- }
-}
-let qty=await uiPrompt('Available quantity (whole number)','0','Available quantity','number');if(qty===null)return;
-qty=Number(qty);if(!Number.isSafeInteger(qty)||qty<0){await uiAlert('Enter a whole number of zero or more.','Check quantity');return}
-p.details=Array.isArray(p.details)?p.details:[];let rawPrice=await uiPrompt('Per unit purchase price (PKR)','0','Purchase price','number');if(rawPrice===null)return;let packagePrice=Number(rawPrice);if(!Number.isFinite(packagePrice)||packagePrice<0){await uiAlert('Enter a valid non-negative package price.','Check price');return}
-p.details.push({name:String(name).trim(),unit,qty,contentAmount,contentUnit,packagePrice,packageServicesUsed:0,totalServicesUsed:0,lastUnitCost:0,packageId:'pkg-'+id(),packageHistory:[],stockLots:qty>1?[{qty:qty-1,unitPrice:packagePrice,receivedAt:today()}]:[]});save();if(p.sharedConsumable)showSharedConsumableDetails(i);else showStockDetails(i);
+const productNames=['Cleanser','Toner','Scrub','Massage Cream','Face Mask','Serum','Moisturizer','Sunscreen','Bleach','Wax','Shampoo','Conditioner','Hair Serum','Nail Polish','Cuticle Oil','Other'].map(x=>({value:x,label:x}));
+const units=['Bottle','Jar','Tube','Piece','Pack','Kit','Box','Sachet'].map(x=>({value:x,label:x}));
+const measures=[{value:'ml',label:'Millilitre (ml)'},{value:'gram',label:'Gram (g)'},{value:'bottles',label:'Bottles'},{value:'pieces',label:'Pieces'},{value:'skip',label:'Not specified'}];
+openEditForm('Add product to '+p.name,[
+{key:'name',label:'Product name',value:'',options:productNames},
+{key:'customName',label:'Custom product name (if Other selected)',value:''},
+{key:'unit',label:'Package unit',value:'Bottle',options:units},
+{key:'contentAmount',label:'Contents per package (optional)',value:'',type:'number',min:'0',step:'any'},
+{key:'contentUnit',label:'Contents measurement',value:'ml',options:measures},
+{key:'qty',label:'Available quantity',value:'0',type:'number',min:'0',step:'1'},
+{key:'packagePrice',label:'Purchase price per package (PKR)',value:'0',type:'number',min:'0',step:'any'},
+{key:'estimatedSessions',label:'Estimated sessions per package',value:'',type:'number',min:'0',step:'1'}
+],async v=>{
+const name=v.name==='Other'?String(v.customName||'').trim():String(v.name||'').trim(),qty=Number(v.qty),amount=v.contentAmount===''?0:Number(v.contentAmount),price=Number(v.packagePrice),sessions=v.estimatedSessions===''?0:Number(v.estimatedSessions);
+if(!name||!Number.isSafeInteger(qty)||qty<0||!Number.isFinite(amount)||amount<0||!Number.isFinite(price)||price<0||!Number.isSafeInteger(sessions)||sessions<0){await uiAlert('Check the product name, contents, quantity, purchase price and estimated sessions.','Check kit product details');return false}
+p.details=Array.isArray(p.details)?p.details:[];
+if(p.details.some(d=>String(d.name||'').trim().toLowerCase()===name.toLowerCase())){await uiAlert('This product is already listed in the kit.','Already exists');return false}
+p.details.push({name,unit:v.unit,qty,contentAmount:amount,contentUnit:v.contentUnit==='skip'?'':v.contentUnit,packagePrice:price,estimatedSessions:sessions||null,packageServicesUsed:0,totalServicesUsed:0,lastUnitCost:0,packageId:'pkg-'+id(),packageStartedAt:today(),packageHistory:[],stockLots:qty>1?[{qty:qty-1,unitPrice:price,receivedAt:today()}]:[]});
+save();if(p.sharedConsumable)showSharedConsumableDetails(i);else showStockDetails(i);
+});
 }
 
 async function removeKitProduct(i,j){
