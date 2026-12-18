@@ -421,16 +421,30 @@ if(db.products.some(x=>String(x.name||'').trim().toLowerCase()===name.toLowerCas
 db.products.push({id:id(),name,qty,buy,sell});save();render();
 });
 }
+async function manageServiceCategories(){
+const categories=Array.isArray(db.serviceCategories)?db.serviceCategories:[];
+if(!categories.length){await uiAlert('There are no service categories to remove.','No categories');return}
+openEditForm('Remove service category',[
+{key:'categoryToRemove',label:'Choose category to remove',value:categories[0],options:categories.map(x=>({value:x,label:x}))}
+],async v=>{
+const category=String(v.categoryToRemove||'').trim();if(!category)return false;
+const linked=db.services.filter(x=>String(x.category||'').toLowerCase()===category.toLowerCase());
+if(linked.length){await uiAlert('“'+category+'” is currently assigned to '+linked.length+' service(s). Change those services to another category before removing this category. No services will be changed or deleted.','Category is in use');return false}
+if(!await uiConfirm('Remove the category “'+category+'” from the category dropdown? This will not delete any services or sales records.','Remove category','Remove category','Cancel'))return false;
+db.serviceCategories=(db.serviceCategories||[]).filter(x=>String(x).toLowerCase()!==category.toLowerCase());
+save();render();return true;
+});
+}
 function serviceCategoryOptions(current){
-const categories=[...(Array.isArray(db.serviceCategories)?db.serviceCategories:[]),'Facial','Aesthetics','Nails','Hair','Spa','Other'];
+const categories=[...(Array.isArray(db.serviceCategories)?db.serviceCategories:[])];
 const unique=[...new Set(categories.map(x=>String(x||'').trim()).filter(Boolean))];
 if(current&&!unique.some(x=>x.toLowerCase()===String(current).toLowerCase()))unique.unshift(String(current));
-return [...unique.map(x=>({value:x,label:x})),{value:'__create_custom__',label:'＋ Create custom category…'}];
+return [...unique.map(x=>({value:x,label:x})),{value:'__create_custom__',label:'＋ Create custom category…'},{value:'__manage_categories__',label:'− Remove a category…'}];
 }
 function wireServiceCategoryCustomField(){
 const select=document.getElementById('fbaEdit_category'),wrap=document.getElementById('fbaField_customCategory'),input=document.getElementById('fbaEdit_customCategory');
 if(!select||!wrap||!input)return;
-const update=()=>{const show=select.value==='__create_custom__';wrap.style.display=show?'grid':'none';input.required=show;if(show)input.focus()};
+const update=()=>{const value=select.value,show=value==='__create_custom__';wrap.style.display=show?'grid':'none';input.required=show;if(show)input.focus();if(value==='__manage_categories__'){closeEditForm();manageServiceCategories()}};
 select.addEventListener('change',update);update();
 }
 function resolveServiceCategory(v){
