@@ -1,0 +1,660 @@
+/* Counter layout and touch adaptations. Keep thermal receipt rules separate. */
+[hidden] {
+  display: none !important;
+}
+@media screen {
+  :root {
+    --muted: #685e51;
+    --hairline: 1px solid var(--line);
+  }
+  button,
+  select,
+  input:not([type='checkbox']):not([type='radio']),
+  summary {
+    min-height: 44px;
+  }
+  button:focus-visible,
+  summary:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid #b8862e;
+    outline-offset: 2px;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  button.quiet {
+    color: var(--forest);
+    background: transparent;
+    padding: 8px;
+  }
+  .top {
+    margin-bottom: 18px;
+    padding-bottom: 15px;
+  }
+  .top .muted {
+    color: #6c675e;
+  }
+  .top > .tag {
+    white-space: normal;
+    text-align: center;
+  }
+  .top-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .main {
+    padding-top: 18px;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: auto;
+  }
+  .sidebar-toggle,
+  .menu-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .panel,
+  .grid2 > *,
+  .bar > *,
+  .tools > *,
+  .listrow > *,
+  .itemRow > *,
+  .billline > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bar,
+  .tools,
+  .switches,
+  .itemRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .bar {
+    justify-content: space-between;
+  }
+  .bar h2,
+  .bar h3,
+  .tools .search {
+    margin: 0;
+  }
+  .tools .search {
+    flex: 1 1 190px;
+    min-width: 0;
+  }
+  .tools label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .tools input[type='checkbox'] {
+    width: 21px;
+    height: 21px;
+    accent-color: var(--forest);
+  }
+  .tools select,
+  .bar select {
+    padding: 9px 12px;
+    border: var(--hairline);
+    border-radius: 10px;
+    background: white;
+    color: var(--ink);
+    font: inherit;
+  }
+  .switches {
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: 720px;
+  }
+  .switches button {
+    flex: 1;
+    padding: 9px 4px;
+  }
+  .switches [aria-pressed='false'] {
+    background: var(--white);
+    border: var(--hairline);
+    color: var(--forest);
+  }
+  .record,
+  .itemRow {
+    padding: 15px 4px;
+    margin: 0;
+    border-radius: 0;
+    border-bottom: var(--hairline);
+    color: var(--ink);
+  }
+  .itemRow > div:first-child {
+    flex: 1;
+  }
+  button.record {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    background: none;
+    width: 100%;
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  .record:hover {
+    background: #f5eedf;
+    transform: none;
+  }
+  .record span:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .record small,
+  .itemRow small {
+    display: block;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .record .owed,
+  #discard {
+    color: #9a392b;
+    font-weight: 700;
+  }
+  .listrow,
+  .actions,
+  .fba-dialog-actions {
+    flex-wrap: wrap;
+  }
+  .listrow > div:first-child {
+    flex: 1 1 150px;
+  }
+  [data-screen='Receipt'] #view > .actions {
+    margin: 0 auto 18px;
+  }
+  [data-screen='Receipt'] .receipt {
+    max-width: 640px;
+    margin: auto;
+  }
+  #slipPreview {
+    max-width: 390px;
+    margin: auto;
+  }
+  #view .tile b {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  #view .tile span {
+    font-size: 13px;
+    color: var(--forest);
+    font-weight: 600;
+  }
+  #tiles {
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  }
+  .tile {
+    overflow-wrap: anywhere;
+  }
+  .sale-toolbar .sale-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .sale-tabs .filter-btn {
+    min-height: 44px;
+    padding: 7px 3px;
+  }
+  #dealOffers:empty,
+  #dealOffers:has(.deal-none):not(.showEmpty) {
+    display: none;
+  }
+  .sale-toolbar:has([data-kind='Deals'].active) + #dealOffers:has(.deal-none) {
+    display: block;
+  }
+  #dealOffers:has(.deal-none) {
+    margin: 0;
+  }
+  #clientBox {
+    background: white;
+    border: var(--hairline);
+    padding: 0 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  summary {
+    cursor: pointer;
+    line-height: 1.5;
+    padding: 12px 0;
+    color: var(--forest);
+  }
+  summary span {
+    float: right;
+    font-weight: 600;
+  }
+  .billHead {
+    margin-bottom: 8px;
+  }
+  #customerDetailsPanel .field {
+    margin-bottom: 10px;
+  }
+  #customerDetailsPanel .billline {
+    padding: 8px 0;
+    flex-wrap: wrap;
+  }
+  #billlines .actions {
+    gap: 6px;
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+  #billlines button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 5px;
+  }
+  #billlines .danger {
+    margin-left: 6px;
+  }
+  #billlines .billline > div:first-child {
+    flex: 1 1 134px;
+  }
+  #singleReceivedWrap {
+    grid-template-columns: 1fr auto;
+  }
+  #singleReceivedWrap label,
+  #singlePaymentChangeSummary {
+    grid-column: 1/-1;
+  }
+  #singleReceivedWrap input {
+    min-width: 0;
+  }
+  #finishSale {
+    position: sticky;
+    bottom: 0;
+    font-size: 16px !important;
+    min-height: 52px;
+    box-shadow: 0 0 0 9px var(--white);
+  }
+  #customerDetailsPanel {
+    scroll-padding-bottom: 78px;
+  }
+  #customerDetailsPanel .back,
+  #saleLiveItems {
+    display: none;
+  }
+  #view .sale-live-view {
+    background: var(--forest);
+    color: white;
+    min-height: 48px;
+  }
+  #view .sale-live-total {
+    font-size: 17px;
+  }
+  .sale-live-heading {
+    font-size: 0;
+  }
+  .sale-live-count {
+    font-size: 13px;
+  }
+  #saleLiveSelection {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .fba-dialog,
+  .fba-edit-dialog {
+    max-height: 90dvh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  input,
+  textarea,
+  select {
+    max-width: 100%;
+  }
+  body:has(.side.open),
+  body.reviewing {
+    overflow: hidden;
+  }
+  @media (min-width: 900px) {
+    [data-screen='New Sale'] .split {
+      grid-template-columns: minmax(0, 1fr) clamp(360px, 39%, 460px);
+      gap: 14px;
+      align-items: start;
+    }
+    #customerDetailsPanel {
+      position: sticky;
+      top: 12px;
+      max-height: calc(100dvh - 125px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 16px;
+    }
+    #saleLiveSelection {
+      display: none;
+    }
+    body.has-sale-live-selection {
+      padding-bottom: 0;
+    }
+  }
+  @media (max-width: 1099px) {
+    .side {
+      position: fixed;
+    }
+    input:not([type='checkbox']),
+    select,
+    textarea,
+    .field input,
+    .field select,
+    #view input,
+    #view select,
+    .fba-dialog input,
+    .fba-dialog select {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 899px) {
+    [data-screen='New Sale'] .split {
+      grid-template-columns: 1fr;
+    }
+    #customerDetailsPanel,
+    .reviewing #saleLiveSelection {
+      display: none;
+    }
+    .reviewing #customerDetailsPanel {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 960;
+      width: 100%;
+      height: 100dvh;
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 0 clamp(14px, 5vw, 68px) max(18px, env(safe-area-inset-bottom));
+      border-radius: 0;
+    }
+    #customerDetailsPanel .back {
+      display: block;
+    }
+    .billHead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--white);
+      padding: 10px 0;
+    }
+    #customerDetailsPanel {
+      scroll-padding-top: 70px;
+    }
+    [data-screen='Products & Stock'] .tablewrap {
+      overflow: visible;
+      border: none;
+    }
+    [data-screen='Products & Stock'] :is(table, tbody, tr, td) {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    [data-screen='Products & Stock'] thead {
+      display: none;
+    }
+    [data-screen='Products & Stock'] tr {
+      padding: 14px 0;
+      border-top: var(--hairline);
+    }
+    [data-screen='Products & Stock'] td {
+      padding: 5px 0;
+      border: 0;
+    }
+    [data-screen='Products & Stock'] td:first-child {
+      font-weight: 700;
+    }
+    [data-screen='Products & Stock'] td:not(:first-child):not(:has(button)):before {
+      content: attr(data-label) '  ';
+      color: var(--muted);
+      display: inline-block;
+      min-width: 38%;
+    }
+  }
+  @media (max-width: 560px) {
+    .top-left .muted {
+      display: none;
+    }
+    .top h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .top > .tag {
+      max-width: 104px;
+      font-size: 10px;
+      padding: 5px 7px;
+    }
+    .top,
+    .top-left {
+      gap: 7px;
+      align-items: center;
+    }
+    #tiles {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    #view .tile {
+      padding: 10px;
+    }
+    #view .tile b {
+      font-size: 14px;
+    }
+    #view .tile span {
+      font-size: 12px;
+    }
+    .switches button,
+    .sale-tabs .filter-btn {
+      font-size: 12px;
+    }
+    .tools .search {
+      flex-basis: 100%;
+    }
+    .tools select {
+      flex: 1;
+    }
+    .bar h3 {
+      font-size: 15px;
+    }
+    .itemRow {
+      gap: 7px;
+      font-size: 13px;
+    }
+    .itemRow button {
+      padding: 8px 12px;
+    }
+    .stats .stat strong {
+      font-size: clamp(16px, 5vw, 22px);
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 365px) {
+    .billHead {
+      gap: 3px;
+    }
+    .billHead button {
+      padding: 7px;
+    }
+    .billHead h3 {
+      font-size: 13px;
+    }
+    #view .sale-live-view {
+      padding: 8px;
+    }
+    .sale-tabs .filter-btn {
+      font-size: 11px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      scroll-behavior: auto !important;
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+@media screen and (max-width: 899px) {
+  #view .tablewrap:not(:has(.kit-contents-table)) table {
+    min-width: 0;
+  }
+  #view .product-head > div {
+    flex-basis: auto;
+  }
+}
+@media screen {
+  #customerDetailsPanel .field:has(#discount) {
+    display: grid;
+    grid-template-columns: 1fr 100px;
+    align-items: center;
+    gap: 0 8px;
+    margin: 6px 0;
+  }
+  #discount {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  #customerDetailsPanel .discount-value {
+    font-size: 12px;
+  }
+  #customerDetailsPanel .billline.total {
+    margin: 0 0 8px;
+  }
+  #singlePaymentChangeSummary .billline,
+  #splitPaymentChangeSummary .billline {
+    padding: 4px 0;
+  }
+  #singlePaymentChangeSummary,
+  #splitPaymentChangeSummary {
+    font-size: 14px;
+  }
+  #singleReceivedWrap:has(#exact[hidden]) {
+    grid-template-columns: 1fr;
+  }
+  #view .sale-live-view {
+    font-size: 14px;
+  }
+  .side:not(.open)[inert] {
+    box-shadow: none;
+  }
+  .top-left .muted {
+    margin-bottom: 3px;
+  }
+}
+@media screen {
+  #view .sale-live-heading {
+    font-size: 0;
+  }
+  #saleLiveSelection #saleLiveItems {
+    display: flex;
+    margin: 0;
+    gap: 4px;
+  }
+  #saleLiveItems .sale-live-chip {
+    max-width: 100%;
+    font-size: 12px;
+    background: none;
+    border: 0;
+    padding: 2px 0;
+  }
+  #saleLiveItems .sale-live-chip + .sale-live-chip {
+    display: none;
+  }
+  #saleLiveSelection .sale-live-main {
+    overflow: hidden;
+  }
+  .top-left .muted {
+    display: block;
+    font-size: 10px;
+  }
+  #view .sale-live-count {
+    padding: 0;
+    background: none;
+  }
+  #view .sale-live-heading {
+    gap: 0;
+  }
+  #view .stat small {
+    font-size: 13px;
+  }
+  #view .field > label,
+  #view .sale-hint {
+    font-size: 13px;
+  }
+  #view .filter-btn {
+    min-height: 44px;
+  }
+}
+@media screen and (max-width: 560px) {
+  .top-left .muted {
+    font-size: 0;
+  }
+  .top-left .muted:after {
+    content: 'FARYAL';
+    font-family: Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--forest);
+  }
+  .top h1 {
+    font-size: 19px;
+  }
+}
+@media screen and (max-width: 365px) {
+  #saleLiveSelection #saleLiveItems {
+    display: none;
+  }
+  .top > .tag {
+    max-width: 85px;
+  }
+}
+@media screen {
+  #customerDetailsPanel,
+  .reviewing #customerDetailsPanel {
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .billBody {
+    overflow: auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+    padding: 4px;
+    scroll-padding: 12px;
+  }
+  #finishSale {
+    position: static;
+    box-shadow: none;
+    flex: none;
+    margin-top: 10px;
+  }
+  #customerDetailsPanel .billHead {
+    position: static;
+    flex: none;
+  }
+  #saleLiveSelection .sale-live-count {
+    max-width: 100%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media screen and (min-width: 900px) {
+  #customerDetailsPanel {
+    display: flex;
+  }
+}
+@media screen and (max-width: 899px) {
+  .reviewing #customerDetailsPanel {
+    display: flex;
+  }
+}

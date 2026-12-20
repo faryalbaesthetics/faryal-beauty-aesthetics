@@ -33,3 +33,11 @@ These tests execute the actual business-logic functions using isolated sample da
 ## Safe test data used
 
 All test records were created in memory for the test run. No production browser data, real customer records, or real sales were edited.
+
+## Responsive prototype regression pass
+
+The newer browser pass supplements the historical checks above. The built-in suite passed 16 checks. Two conflicting older service-status assertions now exercise explicit visit closure. The browser test also checks that navigation leaves active services unchanged.
+
+The verify.cjs script exercises the prototype in fresh Chrome contexts at 390 × 844, 768 × 1024 and 1366 × 768. It covers draft restoration, manual tender preservation, split payment with zero digital tender, collection by JazzCash, history filters, linked clients, cash change, dates and expenses, service editing, receipt terms preview, deal creation and billing, pending services, visit closure, three inventory categories, repeated items, cancellation and stock restoration. It checks print-media visibility, not a physical printer.
+
+All three browser runs passed. A separate layout review checked the ten main views at widths of 320, 390, 768, 821, 1024 and 1366 CSS pixels. Physical devices, real on-screen keyboards, hardware printers and concurrent editing remain outside this test pass.
